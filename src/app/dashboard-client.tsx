@@ -21,7 +21,6 @@ import { InspoFolderView } from "@/components/grid/InspoFolderView";
 import { GridSearchNav } from "@/components/grid/GridSearchNav";
 import { InstagramPreviewModal } from "@/components/grid/InstagramPreviewModal";
 import { PhotoVault } from "@/components/grid/PhotoVault";
-import { splitDrafts, splitInspo } from "@/lib/clearInspo";
 import {
   Calendar,
   Image as ImageIcon,
@@ -45,7 +44,7 @@ import {
   Archive,
   Newspaper,
 } from "lucide-react";
-import { setItem, getItem, removeItem, saveFeedBackup, deleteMediaBlob } from "@/lib/idb";
+import { setItem, getItem, removeItem, saveFeedBackup } from "@/lib/idb";
 import { useConfirmModal, ConfirmModal } from "@/components/ui/ConfirmModal";
 import { useNamePrompt } from "@/components/ui/NamePrompt";
 import { listDeletedFeedSlots, syncFeedToContent } from "@/app/actions/content";
@@ -510,52 +509,6 @@ export function DashboardClient() {
 
   // ---- Photos & backups: recover photos not in any box, restore layout snapshots, download a ZIP ----
   const [vaultOpen, setVaultOpen] = useState(false);
-
-  // One-time clear-out of Inspo for the ciellamher account (requested Oct 9, to start Inspo fresh).
-  // Posts, reels, stories and drafts are kept; photo files used only by Inspo are deleted from this browser.
-  const inspoClearedRef = useRef(false);
-  useEffect(() => {
-    const CLEAR_FLAG = "ig-curator-inspo-cleared-2026-10-09";
-    if (!isLoaded || userId !== "cmrsbownc0000l404vsncrtxr" || inspoClearedRef.current) return;
-    inspoClearedRef.current = true;
-    if (localStorage.getItem(CLEAR_FLAG)) return;
-    (async () => {
-      const { keep, removed, mediaToDelete } = splitInspo(itemsRef.current);
-      if (removed.length) {
-        setItems(keep);
-        await setItem("ig-curator-items", keep).catch(() => {});
-        for (const id of mediaToDelete) await deleteMediaBlob(id).catch(() => {});
-        setActiveInspoFolderId(null);
-      }
-      // The older storage area only held the old Inspo boards
-      try {
-        indexedDB.deleteDatabase("ig-curator-db");
-      } catch {}
-      localStorage.setItem(CLEAR_FLAG, new Date().toISOString());
-      localStorage.setItem("ig-curator-restored-2026-10-09", "skipped");
-    })();
-  }, [isLoaded, userId]);
-
-  // One-time removal of all draft boxes for the ciellamher account (requested Oct 9). Posts, reels and stories are
-  // kept; photo files used only by drafts are deleted, and their planner rows go with them.
-  const draftsClearedRef = useRef(false);
-  useEffect(() => {
-    const CLEAR_FLAG = "ig-curator-drafts-cleared-2026-10-09";
-    if (!isLoaded || userId !== "cmrsbownc0000l404vsncrtxr" || draftsClearedRef.current) return;
-    draftsClearedRef.current = true;
-    if (localStorage.getItem(CLEAR_FLAG)) return;
-    (async () => {
-      // Wait for the Inspo clear-out above to finish so the two don't overwrite each other
-      for (let i = 0; i < 50 && !localStorage.getItem("ig-curator-inspo-cleared-2026-10-09"); i++) await new Promise((r) => setTimeout(r, 200));
-      const { keep, removed, mediaToDelete } = splitDrafts(itemsRef.current);
-      if (removed.length) {
-        setItems(keep);
-        await setItem("ig-curator-items", keep).catch(() => {});
-        for (const id of mediaToDelete) await deleteMediaBlob(id).catch(() => {});
-      }
-      localStorage.setItem(CLEAR_FLAG, new Date().toISOString());
-    })();
-  }, [isLoaded, userId]);
 
   // ---- Planner → feed: highlight the box an opened planner item belongs to ----
   const [highlightSlotId, setHighlightSlotId] = useState<string | null>(null);
