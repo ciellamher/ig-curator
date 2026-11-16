@@ -36,11 +36,12 @@ export function applyArrangement(urls: string[], saved: BoardArrangement | null)
   return { urls: ordered.map((p) => p.url), hidden };
 }
 
-/** Two items trade places (on a board, a photo dropped on another takes its spot and vice versa) */
-export function swapItems<T>(list: T[], a: number, b: number): T[] {
-  if (a === b || a < 0 || b < 0 || a >= list.length || b >= list.length) return list;
+/** Moves one item to another's place; the items between shift over to make room */
+export function moveItem<T>(list: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
   const next = [...list];
-  [next[a], next[b]] = [next[b], next[a]];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
   return next;
 }
 

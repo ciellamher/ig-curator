@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyArrangement, photoKey, swapItems } from "./visionBoardOrder";
+import { applyArrangement, moveItem, photoKey } from "./visionBoardOrder";
 
 describe("applyArrangement", () => {
   it("keeps the board order when nothing was arranged", () => {
@@ -32,15 +32,15 @@ describe("applyArrangement", () => {
   });
 });
 
-describe("swapItems", () => {
-  it("trades two items' places, leaving the rest where they are", () => {
-    expect(swapItems(["a", "b", "c", "d"], 0, 2)).toEqual(["c", "b", "a", "d"]);
-    expect(swapItems(["a", "b", "c", "d"], 3, 1)).toEqual(["a", "d", "c", "b"]);
+describe("moveItem", () => {
+  it("moves an item and shifts the ones in between", () => {
+    expect(moveItem(["a", "b", "c", "d"], 0, 2)).toEqual(["b", "c", "a", "d"]);
+    expect(moveItem(["a", "b", "c", "d"], 3, 1)).toEqual(["a", "d", "b", "c"]);
   });
 
-  it("ignores swaps with itself or an invalid place", () => {
+  it("ignores moves to the same or an invalid place", () => {
     const list = ["a", "b"];
-    expect(swapItems(list, 1, 1)).toBe(list);
-    expect(swapItems(list, 0, 5)).toBe(list);
+    expect(moveItem(list, 1, 1)).toBe(list);
+    expect(moveItem(list, 0, 5)).toBe(list);
   });
 });

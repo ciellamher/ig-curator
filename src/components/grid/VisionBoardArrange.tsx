@@ -14,11 +14,12 @@ import {
   useSensor,
   useSensors,
   type CollisionDetection,
-  type DragEndEvent,
+  type DragMoveEvent,
+  type DragStartEvent,
 } from "@dnd-kit/core";
 import { Download, RotateCcw, X, Plus } from "lucide-react";
 import { BOARD_WIDTH, boardTop, downloadVisionBoardCollage, isVideoUrl, layoutBoard, type Placed } from "@/lib/visionBoardCollage";
-import { applyArrangement, loadArrangement, photoKey, saveArrangement, swapItems } from "@/lib/visionBoardOrder";
+import { applyArrangement, loadArrangement, moveItem, photoKey, saveArrangement } from "@/lib/visionBoardOrder";
 import { LocalMediaImage, LocalMediaVideo } from "./LocalMedia";
 
 interface Photo {
@@ -30,6 +31,8 @@ type Size = { w: number; h: number };
 /** Until a photo has loaded, plan it as a portrait 4:5 */
 const DEFAULT_SIZE: Size = { w: 4, h: 5 };
 const RADIUS = 14;
+/** How long the board takes to slide photos into their new places */
+const SLIDE_MS = 200;
 
 // The photo under the pointer wins; between photos, whichever the dragged one overlaps most
 const collision: CollisionDetection = (args) => {
@@ -89,11 +92,11 @@ function BoardTile({
       }}
       {...drag.attributes}
       {...drag.listeners}
-      className={`group absolute overflow-hidden bg-soft-100 cursor-grab active:cursor-grabbing touch-manipulation transition-[left,top,width,height,opacity] duration-200 ${
+      className={`group absolute overflow-hidden bg-soft-100 cursor-grab active:cursor-grabbing touch-manipulation transition-[left,top,width,height,opacity] duration-200 ease-out ${
         drag.isDragging ? "opacity-30" : ""
       }`}
       style={{ left: tile.x * scale, top: tile.y * scale, width: tile.dw * scale, height: tile.dh * scale, borderRadius: RADIUS * scale }}
-      aria-label="Photo on the vision board; drag onto another photo to swap them"
+      aria-label="Photo on the vision board; drag to move it, the others make room"
     >
       <Media url={photo.url} onSize={onSize} />
       {isOver && <div className="pointer-events-none absolute inset-0 ring-4 ring-inset ring-zinc-950 bg-white/20" style={{ borderRadius: RADIUS * scale }} />}
@@ -175,10 +178,30 @@ export function VisionBoardArrange({ urls, boardId, title, countLabel, onClose }
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
   );
 
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    setActiveId(null);
+  // While dragging, the photo moves into place as it passes over others and the board makes room around it.
+  // Cancelling (Esc) puts everything back as it was when the drag started.
+  const orderAtStart = useRef<Photo[] | null>(null);
+  const lastMove = useRef(0);
+  const onDragStart = ({ active }: DragStartEvent) => {
+    orderAtStart.current = photos;
+    setActiveId(String(active.id));
+  };
+  const onDragMove = ({ active, over }: DragMoveEvent) => {
     if (!over || over.id === active.id) return;
-    setPhotos((list) => swapItems(list, list.findIndex((p) => p.id === active.id), list.findIndex((p) => p.id === over.id)));
+    // Let the board finish sliding before moving again, so a photo that slides under the pointer doesn't bounce back
+    const now = performance.now();
+    if (now - lastMove.current < SLIDE_MS) return;
+    lastMove.current = now;
+    setPhotos((list) => moveItem(list, list.findIndex((p) => p.id === active.id), list.findIndex((p) => p.id === over.id)));
+  };
+  const onDragEnd = () => {
+    orderAtStart.current = null;
+    setActiveId(null);
+  };
+  const onDragCancel = () => {
+    if (orderAtStart.current) setPhotos(orderAtStart.current);
+    orderAtStart.current = null;
+    setActiveId(null);
   };
 
   const setSize = (id: string) => (size: Size) =>
@@ -215,7 +238,7 @@ export function VisionBoardArrange({ urls, boardId, title, countLabel, onClose }
         <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3">
           <div>
             <h3 className="text-lg font-bold text-slate-900">Arrange vision board</h3>
-            <p className="text-xs text-slate-500 mt-0.5">Drag a photo onto another to swap their order. This is exactly how the download will look.</p>
+            <p className="text-xs text-slate-500 mt-0.5">Drag a photo to a new spot and the others move to make room. This is exactly how the download will look.</p>
           </div>
           <button onClick={onClose} disabled={busy} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg transition-colors cursor-pointer disabled:opacity-40" aria-label="Close">
             <X size={18} />
@@ -226,8 +249,10 @@ export function VisionBoardArrange({ urls, boardId, title, countLabel, onClose }
           <DndContext
             sensors={sensors}
             collisionDetection={collision}
-            onDragStart={(e) => setActiveId(String(e.active.id))}
-            onDragCancel={() => setActiveId(null)}
+            onDragStart={onDragStart}
+            onDragMove={onDragMove}
+            onDragOver={onDragMove}
+            onDragCancel={onDragCancel}
             onDragEnd={onDragEnd}
           >
             <div
