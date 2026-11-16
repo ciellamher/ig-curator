@@ -6,7 +6,8 @@ import { LocalMediaImage, LocalMediaVideo } from "./LocalMedia";
 import { Masonry } from "./Masonry";
 import { draggedItemIds, droppedPhotos, isPhotoDrag, PHOTO_DRAG_TYPE, droppedFiles } from "@/lib/photoDrag";
 import { saveFilesLocally } from "@/lib/localUpload";
-import { downloadVisionBoardCollage, isVideoUrl as isBoardVideo } from "@/lib/visionBoardCollage";
+import { isVideoUrl as isBoardVideo } from "@/lib/visionBoardCollage";
+import { VisionBoardArrange } from "./VisionBoardArrange";
 
 interface StoryFolderViewProps {
   folder: SlotItem;
@@ -48,7 +49,8 @@ export function StoryFolderView({
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [previewStartIndex, setPreviewStartIndex] = useState(0);
   const [uploading, setUploading] = useState(false);
-  const [isGeneratingCollage, setIsGeneratingCollage] = useState(false);
+  /** The photos of the vision board being arranged before it downloads */
+  const [arrangeUrls, setArrangeUrls] = useState<string[] | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const storyFor = (url: string, n: number): SlotItem => ({
@@ -287,27 +289,15 @@ export function StoryFolderView({
 
         {playable.length > 0 && (
           <button
-            onClick={async () => {
+            onClick={() => {
               const allUrls = playable.flatMap((s) => s.urls).filter(Boolean);
-              if (!allUrls.length) return;
-              setIsGeneratingCollage(true);
-              try {
-                await downloadVisionBoardCollage(allUrls, {
-                  title: folder.text || "Vision Board",
-                  countLabel: "Stories",
-                });
-              } catch (err) {
-                console.error("Collage export failed", err);
-              } finally {
-                setIsGeneratingCollage(false);
-              }
+              if (allUrls.length) setArrangeUrls(allUrls);
             }}
-            disabled={isGeneratingCollage}
             className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full bg-zinc-900 hover:bg-black text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors shadow-xs disabled:opacity-50"
-            title={playable.flatMap((s) => s.urls).some(isBoardVideo) ? "Download everything as one vision board video (MP4)" : "Download everything as one vision board picture (PNG)"}
+            title="Arrange the photos, then download everything as one vision board"
           >
             <Download size={13} strokeWidth={2.4} />
-            <span>{isGeneratingCollage ? "Making…" : playable.flatMap((s) => s.urls).some(isBoardVideo) ? "Vision board MP4" : "Vision board PNG"}</span>
+            <span>{playable.flatMap((s) => s.urls).some(isBoardVideo) ? "Vision board MP4" : "Vision board PNG"}</span>
           </button>
         )}
         <input
@@ -449,6 +439,15 @@ export function StoryFolderView({
         </div>
       )}
 
+      {arrangeUrls && (
+        <VisionBoardArrange
+          urls={arrangeUrls}
+          boardId={folder.id}
+          title={folder.text || "Vision Board"}
+          countLabel="Stories"
+          onClose={() => setArrangeUrls(null)}
+        />
+      )}
       {isPreviewOpen && <StoryPreviewModal stories={sortedStories} initialIndex={previewStartIndex} onClose={() => setIsPreviewOpen(false)} />}
     </div>
   );

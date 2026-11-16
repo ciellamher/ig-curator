@@ -27,7 +27,8 @@ import { StoryFolderView } from "./StoryFolderView";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { useNamePrompt } from "@/components/ui/NamePrompt";
 import { LocalMediaImage, LocalMediaVideo } from "./LocalMedia";
-import { downloadVisionBoardCollage, isVideoUrl as isBoardVideo } from "@/lib/visionBoardCollage";
+import { isVideoUrl as isBoardVideo } from "@/lib/visionBoardCollage";
+import { VisionBoardArrange } from "./VisionBoardArrange";
 
 interface InspoFolderViewProps {
   folder: SlotItem;
@@ -74,7 +75,8 @@ export function InspoFolderView({
   const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<{ ids: string[]; message: string } | null>(null);
-  const [isGeneratingCollage, setIsGeneratingCollage] = useState(false);
+  /** The photos of the vision board being arranged before it downloads */
+  const [arrangeUrls, setArrangeUrls] = useState<string[] | null>(null);
 
   useEffect(() => {
     const saved = localStorage.getItem("ig-curator-profile");
@@ -400,7 +402,7 @@ export function InspoFolderView({
           </button>
           {(postItems.length > 0 || subFolders.length > 0) && (
             <button
-              onClick={async () => {
+              onClick={() => {
                 // Everything on the board, its sub-boards' pins included
                 const boardIds = new Set([folder.id]);
                 for (let grew = true; grew; ) {
@@ -415,24 +417,13 @@ export function InspoFolderView({
                 const pins = (allItems ?? []).filter((i) => i.folderId && boardIds.has(i.folderId) && i.contentType !== "InspoFolder");
                 const urls = [...new Set(pins.flatMap((p) => p.urls || []).filter(Boolean))];
                 if (!urls.length) return;
-                setIsGeneratingCollage(true);
-                try {
-                  await downloadVisionBoardCollage(urls, {
-                    title: folder.text || "Vision Board",
-                    countLabel: "Pins",
-                  });
-                } catch (err) {
-                  console.error("Collage export failed", err);
-                } finally {
-                  setIsGeneratingCollage(false);
-                }
+                setArrangeUrls(urls);
               }}
-              disabled={isGeneratingCollage}
               className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full bg-zinc-900 hover:bg-black text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors shadow-xs disabled:opacity-50"
-              title={postItems.flatMap((p) => p.urls || []).some(isBoardVideo) ? "Download everything as one vision board video (MP4)" : "Download everything as one vision board picture (PNG)"}
+              title="Arrange the photos, then download everything as one vision board"
             >
               <Download size={13} strokeWidth={2.4} />
-              <span>{isGeneratingCollage ? "Making…" : postItems.flatMap((p) => p.urls || []).some(isBoardVideo) ? "Vision board MP4" : "Vision board PNG"}</span>
+              <span>{postItems.flatMap((p) => p.urls || []).some(isBoardVideo) ? "Vision board MP4" : "Vision board PNG"}</span>
             </button>
           )}
         </div>
@@ -1033,6 +1024,15 @@ export function InspoFolderView({
             </div>
           </div>
         </div>
+      )}
+      {arrangeUrls && (
+        <VisionBoardArrange
+          urls={arrangeUrls}
+          boardId={folder.id}
+          title={folder.text || "Vision Board"}
+          countLabel="Pins"
+          onClose={() => setArrangeUrls(null)}
+        />
       )}
     </div>
   );

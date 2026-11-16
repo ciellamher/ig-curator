@@ -5,8 +5,10 @@ import { heicToJpeg, isHeicBlob } from "./heic";
 
 export const isVideoUrl = (url: string) => url.includes("-video-") || url.startsWith("data:video");
 
-type Tile = { el: CanvasImageSource; w: number; h: number; x: number; y: number; dw: number; dh: number };
-type Loaded = Pick<Tile, "el" | "w" | "h">;
+type Loaded = { el: CanvasImageSource; w: number; h: number };
+/** Where an item goes on the board: its own size plus position (x, y) and drawn size (dw, dh), in board pixels */
+export type Placed<T> = T & { x: number; y: number; dw: number; dh: number };
+type Tile = Placed<Loaded>;
 /** A photo that isn't saved in this browser (added on another device) vs one that's here but wouldn't open */
 type LoadResult = Loaded | "missing" | "failed";
 
@@ -119,18 +121,25 @@ function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: num
 }
 
 const WIDTH = 1080;
+export const BOARD_WIDTH = WIDTH;
 const PAD = 32;
 const GAP = 14;
 const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
 
-/** Shortest-column layout at each item's own shape; more columns until it fits on one page (about 4:5 or taller up to 9:16). */
-function layout(items: Loaded[], top: number) {
-  let best: { tiles: Tile[]; height: number } | null = null;
+/** Where the photos start: below the title when there is one */
+export const boardTop = (hasTitle: boolean) => (hasTitle ? 116 : PAD);
+
+/**
+ * Shortest-column layout at each item's own shape; more columns until it fits on one page (about 4:5 or taller up
+ * to 9:16). Shared with the arrange screen so its preview matches the download.
+ */
+export function layoutBoard<T extends { w: number; h: number }>(items: T[], top: number) {
+  let best: { tiles: Placed<T>[]; height: number } | null = null;
   const fewest = Math.min(2, items.length);
   for (let cols = fewest; cols <= Math.max(fewest, Math.min(6, items.length)); cols++) {
     const colW = (WIDTH - PAD * 2 - GAP * (cols - 1)) / cols;
     const heights = new Array(cols).fill(top);
-    const tiles = items.map((it) => {
+    const tiles = items.map((it): Placed<T> => {
       const c = heights.indexOf(Math.min(...heights));
       const dh = colW * Math.min(2, it.h / it.w);
       const tile = { ...it, x: PAD + c * (colW + GAP), y: heights[c], dw: colW, dh };
@@ -223,7 +232,7 @@ export async function downloadVisionBoardCollage(urls: string[], options: Collag
       if (!go) return;
     }
     const subtitle = options.countLabel ? `${options.title ?? "Vision board"} · ${loaded.length} ${options.countLabel}` : undefined;
-    const { tiles, height: rawHeight } = layout(loaded, options.title ? 116 : PAD);
+    const { tiles, height: rawHeight } = layoutBoard(loaded, boardTop(!!options.title));
     const height = Math.ceil(rawHeight / 2) * 2; // video encoders need even sizes
     const canvas = document.createElement("canvas");
     canvas.width = WIDTH;

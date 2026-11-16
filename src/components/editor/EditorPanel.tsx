@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { LocalMediaImage, LocalMediaVideo } from "@/components/grid/LocalMedia";
 import { CoverPicker } from "./CoverPicker";
+import { VisionBoardArrange } from "@/components/grid/VisionBoardArrange";
 import { draggedItemIds, droppedPhotos, isPhotoDrag, PHOTO_DRAG_TYPE, withoutMoved, droppedFiles } from "@/lib/photoDrag";
 import { FEED_REORDER_STORIES_EVENT } from "@/lib/planner/types";
 
@@ -81,6 +82,8 @@ export function EditorPanel({
   const [isUploading, setIsUploading] = useState(false);
   // A video just added to a reel (or "Change cover"): ask what its cover should be
   const [coverFor, setCoverFor] = useState<string | null>(null);
+  /** The vision board download's arrange screen is open */
+  const [arrangingBoard, setArrangingBoard] = useState(false);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
   const [isDraggingOverPanel, setIsDraggingOverPanel] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -374,13 +377,9 @@ export function EditorPanel({
           {/* Action Buttons: Download & Trash */}
           <div className="flex gap-2">
             <button
-              onClick={() => {
-                import("@/lib/visionBoardCollage").then((m) =>
-                  m.downloadVisionBoardCollage(effectiveUrls, { title: activeSlot.text })
-                );
-              }}
+              onClick={() => effectiveUrls.length > 0 && setArrangingBoard(true)}
               className="p-2.5 bg-soft-100 border border-soft-200 text-slate-600 hover:text-zinc-900 hover:bg-zinc-50 hover:border-zinc-200 rounded-xl active:scale-95 transition-all cursor-pointer shrink-0"
-              title="Download as Vision Board"
+              title="Arrange, then download as a vision board"
             >
               <Download size={18} strokeWidth={2.2} />
             </button>
@@ -929,6 +928,14 @@ export function EditorPanel({
           </>
         )}
       </div>
+      {arrangingBoard && (
+        <VisionBoardArrange
+          urls={effectiveUrls}
+          boardId={activeSlot.id}
+          title={activeSlot.text}
+          onClose={() => setArrangingBoard(false)}
+        />
+      )}
     </div>
   );
 }
