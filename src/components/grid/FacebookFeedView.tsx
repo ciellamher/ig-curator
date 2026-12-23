@@ -27,7 +27,11 @@ function PhotoGrid({ urls, layoutId }: { urls: string[]; layoutId?: string | nul
     <FacebookLayoutGrid layout={layout}>
       {(i) => (
         <>
-          <Media url={urls[i]} className="absolute inset-0 w-full h-full object-cover bg-zinc-100" />
+          {urls[i] ? (
+            <Media url={urls[i]} className="absolute inset-0 w-full h-full object-cover bg-zinc-100" />
+          ) : (
+            <div className="absolute inset-0 bg-zinc-100 flex items-center justify-center text-[11px] font-medium text-zinc-400">Add photo</div>
+          )}
           {rest > 0 && i === layout.tiles.length - 1 && (
             <div className="absolute inset-0 bg-black/45 flex items-center justify-center text-white text-2xl font-semibold">+{rest}</div>
           )}

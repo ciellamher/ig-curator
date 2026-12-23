@@ -7,7 +7,7 @@ import { STATUS_NAMES } from "./options"
 import type { ContentDTO, OrderDTO } from "./types"
 import { editLeadDays, withScheduleRules } from "./rules"
 import { hasSeparatePostTimes, postSchedules, postTimeFor, withPostTime } from "./postTimes"
-import { FACEBOOK_LAYOUTS, facebookLayoutFor, facebookLayoutsFor } from "./facebookLayouts"
+import { FACEBOOK_LAYOUTS, facebookLayoutFor, facebookLayoutsFor, photoFit } from "./facebookLayouts"
 import { desiredCalendarEvents, googleWindow, scheduleFromGoogle, sentWindow } from "./calendarEvents"
 import {
   availablePostsView,
@@ -477,7 +477,12 @@ describe("Facebook layouts", () => {
     expect(facebookLayoutsFor(3).map((l) => l.id)).toEqual(["3-horizontal", "3-vertical"])
     expect(facebookLayoutsFor(8).map((l) => l.id)).toEqual(["5-grid"])
     expect(facebookLayoutFor(3, "3-vertical")?.id).toBe("3-vertical")
-    expect(facebookLayoutFor(4, "3-vertical")?.id).toBe("4-horizontal")
+    expect(facebookLayoutFor(20, "3-vertical")?.id).toBe("3-vertical")
+    expect(facebookLayoutFor(4, null)?.id).toBe("4-horizontal")
+    const three = facebookLayoutFor(3, "3-vertical")!
+    expect(photoFit(three, 2)).toEqual({ missing: 1, extra: 0 })
+    expect(photoFit(three, 20)).toEqual({ missing: 0, extra: 17 })
+    expect(photoFit(facebookLayoutFor(20, "5-grid")!, 20)).toEqual({ missing: 0, extra: 0 })
     expect(facebookLayoutFor(0, null)).toBeNull()
   })
   it("has a size for every photo it shows", () => {
