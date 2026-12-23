@@ -475,7 +475,7 @@ describe("Separate post times", () => {
 describe("Facebook layouts", () => {
   it("only offers layouts for the post's number of photos, and falls back when the pick no longer fits", () => {
     expect(facebookLayoutsFor(3).map((l) => l.id)).toEqual(["3-horizontal", "3-vertical"])
-    expect(facebookLayoutsFor(8).map((l) => l.id)).toEqual(["5-grid"])
+    expect(facebookLayoutsFor(8).map((l) => l.id)).toEqual(["5-grid", "5-columns"])
     expect(facebookLayoutFor(3, "3-vertical")?.id).toBe("3-vertical")
     expect(facebookLayoutFor(20, "3-vertical")?.id).toBe("3-vertical")
     expect(facebookLayoutFor(4, null)?.id).toBe("4-horizontal")

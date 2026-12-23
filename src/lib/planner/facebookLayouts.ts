@@ -6,7 +6,8 @@ export type FacebookTile = {
   ratio: [number, number]
   /** Pixels to export the photo at */
   size: [number, number]
-  /** Grid placement */
+  /** Grid placement: the column it starts in, and how many columns / rows it spans */
+  column?: number
   col?: number
   row?: number
   /** Fills its rows (a tall photo beside a column of squares) instead of keeping its own shape */
@@ -18,8 +19,11 @@ export type FacebookLayout = {
   /** Photos it's for (5 = five or more) */
   count: number
   label: string
-  /** CSS grid columns */
+  /** CSS grid columns (and rows, for layouts whose columns hold different numbers of photos) */
   columns: string
+  rows?: string
+  /** Width:height of the whole grid, when its tiles all fill their rows */
+  aspect?: [number, number]
   tiles: FacebookTile[]
 }
 
@@ -47,6 +51,22 @@ export const FACEBOOK_LAYOUTS: FacebookLayout[] = [
     label: "2 over 3",
     columns: "repeat(6, 1fr)",
     tiles: [{ ...SQUARE, col: 3 }, { ...SQUARE, col: 3 }, { ...SQUARE, col: 2 }, { ...SQUARE, col: 2 }, { ...SQUARE, col: 2 }],
+  },
+  {
+    // Two squares down the left, three wide photos down the right (both columns the same height)
+    id: "5-columns",
+    count: 5,
+    label: "2 beside 3",
+    columns: "1fr 1fr",
+    rows: "repeat(6, 1fr)",
+    aspect: [1, 1],
+    tiles: [
+      { ...SQUARE, column: 1, row: 3, fill: true },
+      { ...SQUARE, column: 1, row: 3, fill: true },
+      { ratio: [3, 2], size: [1920, 1280], column: 2, row: 2, fill: true },
+      { ratio: [3, 2], size: [1920, 1280], column: 2, row: 2, fill: true },
+      { ratio: [3, 2], size: [1920, 1280], column: 2, row: 2, fill: true },
+    ],
   },
 ]
 
