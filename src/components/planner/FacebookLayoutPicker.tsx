@@ -64,7 +64,9 @@ export function FacebookLayoutPicker({ item, onChange }: { item: ContentDTO; onC
       </p>
 
       <div className="rounded-xl border border-zinc-200 p-2.5 flex flex-col gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">Resize your photos to</span>
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+          {extra > 0 ? `Resize your first ${layout.count} ${layout.count === 1 ? "photo" : "photos"} to` : "Resize your photos to"}
+        </span>
         {layout.tiles.map((tile, i) => (
           <div key={i} className="flex items-center gap-2 text-sm">
             {urls[i] ? (
@@ -79,7 +81,7 @@ export function FacebookLayoutPicker({ item, onChange }: { item: ContentDTO; onC
         ))}
         {extra > 0 && (
           <p className="text-xs text-zinc-400">
-            Photos {layout.count + 1}–{urls.length} show behind +{extra} on photo {layout.count} (any size, 1920 × 1920 px works).
+            Photos {layout.count + 1}–{urls.length} show behind +{extra} on photo {layout.count}, so they can be any size.
           </p>
         )}
       </div>
