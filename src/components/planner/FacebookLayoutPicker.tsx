@@ -16,6 +16,7 @@ export function FacebookLayoutPicker({ item, onChange }: { item: ContentDTO; onC
   const urls = item.media.map((m) => m.url)
   const layout = facebookLayoutFor(urls.length, item.fbLayout) ?? FACEBOOK_LAYOUTS[0]
   const fitMessage = photoFitMessage(layout, urls.length)
+  const { extra } = photoFit(layout, urls.length)
 
   return (
     <div className="flex flex-col gap-2.5 pt-0.5">
@@ -43,7 +44,7 @@ export function FacebookLayoutPicker({ item, onChange }: { item: ContentDTO; onC
                     }`}
                   >
                     <FacebookLayoutGrid layout={o} className="w-12" gap={1.5}>
-                      {() => <div className={`absolute inset-0 rounded-[2px] ${on ? "bg-zinc-800" : fit.missing || fit.extra ? "bg-zinc-200" : "bg-zinc-400"}`} />}
+                      {() => <div className={`absolute inset-0 rounded-[2px] ${on ? "bg-zinc-800" : fit.missing ? "bg-zinc-200" : "bg-zinc-400"}`} />}
                     </FacebookLayoutGrid>
                     <span className={`text-[11px] font-medium ${on ? "text-zinc-950" : "text-zinc-500"}`}>{o.label}</span>
                   </button>
@@ -56,7 +57,10 @@ export function FacebookLayoutPicker({ item, onChange }: { item: ContentDTO; onC
 
       <p className={`flex items-start gap-1.5 text-xs font-medium ${fitMessage ? "text-zinc-950" : "text-zinc-500"}`}>
         {fitMessage ? <AlertCircle size={14} className="shrink-0 mt-px" /> : <CheckCircle2 size={14} className="shrink-0 mt-px" />}
-        {fitMessage ?? `Fits: ${urls.length} ${urls.length === 1 ? "photo" : "photos"} for this layout`}
+        {fitMessage ??
+          (extra
+            ? `Fits: the other ${extra} show as +${extra} on photo ${layout.count}`
+            : `Fits: ${urls.length} ${urls.length === 1 ? "photo" : "photos"} for this layout`)}
       </p>
 
       <div className="rounded-xl border border-zinc-200 p-2.5 flex flex-col gap-1.5">
@@ -73,9 +77,9 @@ export function FacebookLayoutPicker({ item, onChange }: { item: ContentDTO; onC
             <span className="ml-auto text-xs text-zinc-400 tabular-nums">{ratioLabel(tile.ratio)}</span>
           </div>
         ))}
-        {layout.count === 5 && urls.length > layout.tiles.length && (
+        {extra > 0 && (
           <p className="text-xs text-zinc-400">
-            Facebook shows the first {layout.tiles.length}; the other {urls.length - layout.tiles.length} show behind +{urls.length - layout.tiles.length} (any size, 1920 × 1920 px works).
+            Photos {layout.count + 1}–{urls.length} show behind +{extra} on photo {layout.count} (any size, 1920 × 1920 px works).
           </p>
         )}
       </div>

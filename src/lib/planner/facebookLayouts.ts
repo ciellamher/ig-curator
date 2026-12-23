@@ -62,24 +62,15 @@ export function facebookLayoutFor(photos: number, chosen: string | null | undefi
   return FACEBOOK_LAYOUTS.find((l) => l.id === chosen) ?? facebookLayoutsFor(photos)[0] ?? null
 }
 
-/**
- * How a post's photos fit a layout: how many more it needs, or how many to leave out. Five or more fit the 5-photo
- * layout (the rest show behind +N).
- */
+/** How a post's photos fit a layout: how many more it needs, and how many more it has (shown as +N on the last photo). */
 export function photoFit(layout: FacebookLayout, photos: number): { missing: number; extra: number } {
-  const missing = Math.max(0, layout.count - photos)
-  const extra = layout.count === 5 ? 0 : Math.max(0, photos - layout.count)
-  return { missing, extra }
+  return { missing: Math.max(0, layout.count - photos), extra: Math.max(0, photos - layout.count) }
 }
 
-const plural = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`
-
-/** "Needs 1 more photo" / "Leave out 2 photos" / null when it fits */
+/** "Needs 1 more photo", or null when it has enough */
 export function photoFitMessage(layout: FacebookLayout, photos: number): string | null {
-  const { missing, extra } = photoFit(layout, photos)
-  if (missing) return `Needs ${missing} more ${missing === 1 ? "photo" : "photos"} (this layout has ${layout.count}, the page has ${photos})`
-  if (extra) return `Leave out ${plural(extra)}: Facebook only uses this layout with exactly ${plural(layout.count)} (the page has ${photos})`
-  return null
+  const { missing } = photoFit(layout, photos)
+  return missing ? `Needs ${missing} more ${missing === 1 ? "photo" : "photos"} (this layout has ${layout.count}, the page has ${photos})` : null
 }
 
 export const isFacebookLayoutId = (id: string) => FACEBOOK_LAYOUTS.some((l) => l.id === id)

@@ -482,7 +482,7 @@ describe("Facebook layouts", () => {
     const three = facebookLayoutFor(3, "3-vertical")!
     expect(photoFit(three, 2)).toEqual({ missing: 1, extra: 0 })
     expect(photoFit(three, 20)).toEqual({ missing: 0, extra: 17 })
-    expect(photoFit(facebookLayoutFor(20, "5-grid")!, 20)).toEqual({ missing: 0, extra: 0 })
+    expect(photoFit(facebookLayoutFor(20, "5-grid")!, 20)).toEqual({ missing: 0, extra: 15 })
     expect(facebookLayoutFor(0, null)).toBeNull()
   })
   it("has a size for every photo it shows", () => {
