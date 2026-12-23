@@ -30,6 +30,8 @@ export type ContentDTO = {
   post: Schedule
   /** Separate post times when a page is more than one of Post, Reels and Story; Post Now is the earliest. */
   postTimes: PostTimes | null
+  /** Facebook photo layout picked for this post (see facebookLayouts) */
+  fbLayout: string | null
   pinterestUrl: string | null
   location: Location | null
   body: string
@@ -54,6 +56,7 @@ export type ContentPatch = Partial<
     | "edit"
     | "post"
     | "postTimes"
+    | "fbLayout"
     | "pinterestUrl"
     | "location"
     | "body"
@@ -158,7 +161,7 @@ export type FeedReorderStories = { folderId: string; urls: string[] }
 
 /** Fired by the planner with the pages that have the Facebook category, for the phone's Facebook tab. */
 export const PLANNER_FACEBOOK_EVENT = "planner:facebook"
-export type FacebookPage = { id: string; title: string; status: string; post: string | null; urls: string[]; reel?: boolean }
+export type FacebookPage = { id: string; title: string; status: string; post: string | null; urls: string[]; reel?: boolean; layout?: string | null }
 
 /** Fired by the planner with the story folders of Posted pages: they leave the Stories tab (kept, not deleted). */
 export const PLANNER_POSTED_FOLDERS_EVENT = "planner:posted-folders"

@@ -140,6 +140,8 @@ model Content {
   postEnd    String?
   // Separate post times when a page is more than one of Post, Reels and Story: { "Post": { start, end }, "Story": … }
   postTimes  Json?
+  // Facebook photo layout picked for the post (e.g. "3-horizontal"); one that fits its photo count is used otherwise
+  fbLayout   String?
 
   pinterestUrl String?
   location     Json? // { name, address, latitude, longitude, placeId }

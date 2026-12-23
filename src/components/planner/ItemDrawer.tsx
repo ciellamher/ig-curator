@@ -14,6 +14,7 @@ import { feedKindsFor } from "@/lib/planner/feed"
 import { DATE_FIELDS, FEED_ATTACH_EVENT, PAGE_EDITOR_EVENT, type ContentDTO, type FeedAttach, type Location, type PageEditorHost } from "@/lib/planner/types"
 import { Badge, CategorySelect, ClothingSelect, CommitInput, EditedCheckbox, ScheduleEditor, StatusSelect } from "./Fields"
 import type { Planner } from "./usePlanner"
+import { FacebookLayoutPicker } from "./FacebookLayoutPicker"
 import { EditorPanel } from "@/components/editor/EditorPanel"
 import type { SlotItem } from "@/types"
 
@@ -211,6 +212,11 @@ export function ItemDrawer({
                 <EditedCheckbox value={item.edited} onChange={(edited) => update(item.id, { edited })} />
               </div>
             </Row>
+            {item.categories.includes("Facebook") && (
+              <Row label="Facebook layout">
+                <FacebookLayoutPicker item={item} onChange={(fbLayout) => update(item.id, { fbLayout })} />
+              </Row>
+            )}
             {(!item.categories.includes("Story") || item.categories.includes("Post") || item.categories.includes("Reels")) && (
               <Row label="Feed">
                 <div className="pt-1.5 flex items-center gap-2 text-sm text-zinc-700">

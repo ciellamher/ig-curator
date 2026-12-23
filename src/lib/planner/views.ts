@@ -1,7 +1,7 @@
 // Filter and sort rules for every dashboard view. All views derive from the same ContentDTO list,
 // so an edit to a record shows up everywhere it qualifies.
 
-import { compareNullsLast } from "./dates"
+import { compareNullsLast, datePart, todayISO } from "./dates"
 import { clothingGroup, statusGroup, statusRank } from "./options"
 import type { ContentDTO } from "./types"
 
@@ -41,10 +41,16 @@ export function matchesEdited(item: ContentDTO, filter: EditedFilter): boolean {
 
 // ---- Content table tabs (parents and sub-items are independent rows) ----
 
-/** To Shoot: every To-do status, excluding batch titles. Sorted by status order, Shoot Date, Title. */
-export function toShootView(items: ContentDTO[]): ContentDTO[] {
+/** True once a page's shoot day (the last day, for a multi-day shoot) is before today: it's been shot. */
+export function isShot(item: ContentDTO, today = todayISO()): boolean {
+  const last = item.shoot.end ?? item.shoot.start
+  return !!last && datePart(last) < today
+}
+
+/** To Shoot: every To-do status, excluding batch titles and pages already shot. Sorted by status order, Shoot Date, Title. */
+export function toShootView(items: ContentDTO[], today = todayISO()): ContentDTO[] {
   return sortBy(
-    items.filter((i) => statusGroup(i.status) === "To-do" && !isBatchTitle(i)),
+    items.filter((i) => statusGroup(i.status) === "To-do" && !isBatchTitle(i) && !isShot(i, today)),
     byStatus,
     byShoot,
     byTitle,

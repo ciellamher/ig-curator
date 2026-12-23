@@ -9,6 +9,7 @@ import { isValidScheduleValue, type Schedule } from "@/lib/planner/dates"
 import { categoryForFeedSlot, defaultFeedTitle, statusForFeedSlot } from "@/lib/planner/feed"
 import { SAMPLE_ORDERS, SAMPLE_QUICK_LINKS, sampleContent } from "@/lib/planner/sample"
 import { withScheduleRules } from "@/lib/planner/rules"
+import { isFacebookLayoutId } from "@/lib/planner/facebookLayouts"
 import { POST_KINDS, POST_KIND_LABEL, readPostTimes, type PostTimes } from "@/lib/planner/postTimes"
 import { SHEIN_ENABLED } from "@/lib/features"
 import type { ContentDTO, ContentPatch, FeedBox, FeedSlotSync, FeedSyncRequest, Location } from "@/lib/planner/types"
@@ -34,6 +35,7 @@ function toDTO(c: Content & { media: ContentMedia[] }): ContentDTO {
     edit: { start: c.editStart, end: c.editEnd },
     post: { start: c.postStart, end: c.postEnd },
     postTimes: readPostTimes(c.postTimes),
+    fbLayout: c.fbLayout,
     pinterestUrl: c.pinterestUrl,
     location: (c.location as Location | null) ?? null,
     body: c.body,
@@ -198,6 +200,7 @@ function patchToData(patch: ContentPatch, existing?: Content): Prisma.ContentUnc
       data[`${field}End`] = s.end
     }
   }
+  if ("fbLayout" in patch) data.fbLayout = patch.fbLayout && isFacebookLayoutId(patch.fbLayout) ? patch.fbLayout : null
   if ("postTimes" in patch) data.postTimes = cleanPostTimes(patch.postTimes) ?? Prisma.DbNull
   if ("pinterestUrl" in patch) data.pinterestUrl = cleanUrl(patch.pinterestUrl)
   if ("location" in patch) data.location = cleanLocation(patch.location) ?? Prisma.DbNull

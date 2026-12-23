@@ -86,7 +86,7 @@ export function PlannerClient() {
     // Facebook pages for the phone's Facebook tab (newest post date first, unscheduled last)
     const facebook: FacebookPage[] = allPlanner.items
       .filter((i) => i.categories.includes("Facebook"))
-      .map((i) => ({ id: i.id, title: i.title, status: i.status, post: i.post.start, urls: i.media.map((m) => m.url), reel: i.categories.includes("Reels") }))
+      .map((i) => ({ id: i.id, title: i.title, status: i.status, post: i.post.start, urls: i.media.map((m) => m.url), reel: i.categories.includes("Reels"), layout: i.fbLayout }))
       .sort((a, b) => (b.post ?? "").localeCompare(a.post ?? ""))
     ;(window as Window & { __plannerFacebook?: FacebookPage[] }).__plannerFacebook = facebook
     window.dispatchEvent(new CustomEvent(PLANNER_FACEBOOK_EVENT, { detail: facebook }))

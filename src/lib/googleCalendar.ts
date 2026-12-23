@@ -120,7 +120,7 @@ function toItem(c: Content): ContentDTO {
     id: c.id, parentId: c.parentId, title: c.title, status: c.status, categories: c.categories, edited: c.edited,
     clothingStatus: c.clothingStatus, orderedAt: c.orderedAt?.toISOString() ?? null, deliveredAt: c.deliveredAt?.toISOString() ?? null,
     orderId: c.orderId, shoot: { start: c.shootStart, end: c.shootEnd }, edit: { start: c.editStart, end: c.editEnd },
-    post: { start: c.postStart, end: c.postEnd }, postTimes: readPostTimes(c.postTimes), pinterestUrl: null, location: null, body: "", slotId: c.slotId,
+    post: { start: c.postStart, end: c.postEnd }, postTimes: readPostTimes(c.postTimes), fbLayout: c.fbLayout, pinterestUrl: null, location: null, body: "", slotId: c.slotId,
     contentType: c.contentType, extraSlots: null, hiddenFromFeed: c.hiddenFromFeed, media: [], createdAt: c.createdAt.toISOString(), updatedAt: c.updatedAt.toISOString(),
   }
 }

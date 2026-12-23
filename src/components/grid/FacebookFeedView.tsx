@@ -5,6 +5,8 @@ import { Globe, MessageCircle, Share2, ThumbsUp } from "lucide-react";
 import { formatDate } from "@/lib/planner/dates";
 import type { FacebookPage } from "@/lib/planner/types";
 import { LocalMediaImage, LocalMediaVideo } from "./LocalMedia";
+import { FacebookLayoutGrid } from "./FacebookLayoutGrid";
+import { facebookLayoutFor } from "@/lib/planner/facebookLayouts";
 
 const isVideo = (url: string) => url.includes("-video-") || url.startsWith("data:video");
 
@@ -16,30 +18,22 @@ function Media({ url, className }: { url: string; className: string }) {
   );
 }
 
-/** Facebook's photo layouts: one full width, two side by side, three or more as one big and up to two small (+N). */
-function PhotoGrid({ urls }: { urls: string[] }) {
-  if (urls.length === 0) return null;
-  if (urls.length === 1) return <Media url={urls[0]} className="block w-full max-h-[420px] object-cover bg-zinc-100" />;
-  if (urls.length === 2)
-    return (
-      <div className="grid grid-cols-2 gap-0.5">
-        {urls.map((u) => (
-          <Media key={u} url={u} className="block w-full aspect-square object-cover bg-zinc-100" />
-        ))}
-      </div>
-    );
-  const rest = urls.length - 3;
+/** The post's photos in its Facebook layout (the one picked, or the first that fits); past five, the last shows +N. */
+function PhotoGrid({ urls, layoutId }: { urls: string[]; layoutId?: string | null }) {
+  const layout = facebookLayoutFor(urls.length, layoutId);
+  if (!layout) return null;
+  const rest = urls.length - layout.tiles.length;
   return (
-    <div className="grid grid-cols-2 gap-0.5">
-      <Media url={urls[0]} className="col-span-2 block w-full aspect-[16/10] object-cover bg-zinc-100" />
-      <Media url={urls[1]} className="block w-full aspect-square object-cover bg-zinc-100" />
-      <div className="relative">
-        <Media url={urls[2]} className="block w-full aspect-square object-cover bg-zinc-100" />
-        {rest > 0 && (
-          <div className="absolute inset-0 bg-black/45 flex items-center justify-center text-white text-2xl font-semibold">+{rest}</div>
-        )}
-      </div>
-    </div>
+    <FacebookLayoutGrid layout={layout}>
+      {(i) => (
+        <>
+          <Media url={urls[i]} className="absolute inset-0 w-full h-full object-cover bg-zinc-100" />
+          {rest > 0 && i === layout.tiles.length - 1 && (
+            <div className="absolute inset-0 bg-black/45 flex items-center justify-center text-white text-2xl font-semibold">+{rest}</div>
+          )}
+        </>
+      )}
+    </FacebookLayoutGrid>
   );
 }
 
@@ -108,7 +102,7 @@ export function FacebookFeedView({
             </div>
           </header>
           <p className="px-3 py-2 text-[13px] text-zinc-900 whitespace-pre-wrap break-words">{page.title}</p>
-          <PhotoGrid urls={page.urls} />
+          <PhotoGrid urls={page.urls} layoutId={page.layout} />
           <footer className="flex items-center justify-around border-t border-zinc-100 mx-3 py-1.5 text-[12px] font-semibold text-zinc-500">
             <span className="flex items-center gap-1.5">
               <ThumbsUp size={14} /> Like

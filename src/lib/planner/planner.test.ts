@@ -7,6 +7,7 @@ import { STATUS_NAMES } from "./options"
 import type { ContentDTO, OrderDTO } from "./types"
 import { editLeadDays, withScheduleRules } from "./rules"
 import { hasSeparatePostTimes, postSchedules, postTimeFor, withPostTime } from "./postTimes"
+import { FACEBOOK_LAYOUTS, facebookLayoutFor, facebookLayoutsFor } from "./facebookLayouts"
 import { desiredCalendarEvents, googleWindow, scheduleFromGoogle, sentWindow } from "./calendarEvents"
 import {
   availablePostsView,
@@ -39,6 +40,7 @@ function item(overrides: Partial<ContentDTO> = {}): ContentDTO {
     edit: { start: null, end: null },
     post: { start: null, end: null },
     postTimes: null,
+    fbLayout: null,
     pinterestUrl: null,
     location: null,
     body: "",
@@ -70,7 +72,7 @@ describe("To Shoot", () => {
     const b = item({ id: "b", status: "To Board", shoot: { start: null, end: null }, title: "Zed" })
     const c = item({ id: "c", status: "To Board", shoot: { start: "2026-03-05", end: null } })
     const d = item({ id: "d", status: "To Board", shoot: { start: null, end: null }, title: "Alpha" })
-    expect(ids(toShootView([a, b, c, d]))).toEqual(["c", "d", "b", "a"])
+    expect(ids(toShootView([a, b, c, d], "2026-01-01"))).toEqual(["c", "d", "b", "a"])
   })
 })
 
@@ -467,5 +469,28 @@ describe("Separate post times", () => {
     expect(keys).toEqual([`${split.id}:post-Post`, `${split.id}:post-Story`])
     const single = item({ categories: ["Post"], post: { start: "2026-05-08", end: null } })
     expect(desiredCalendarEvents([single], [], { shein: false, appUrl: "x" }).map((e) => e.key)).toEqual([`${single.id}:post`])
+  })
+})
+
+describe("Facebook layouts", () => {
+  it("only offers layouts for the post's number of photos, and falls back when the pick no longer fits", () => {
+    expect(facebookLayoutsFor(3).map((l) => l.id)).toEqual(["3-horizontal", "3-vertical"])
+    expect(facebookLayoutsFor(8).map((l) => l.id)).toEqual(["5-grid"])
+    expect(facebookLayoutFor(3, "3-vertical")?.id).toBe("3-vertical")
+    expect(facebookLayoutFor(4, "3-vertical")?.id).toBe("4-horizontal")
+    expect(facebookLayoutFor(0, null)).toBeNull()
+  })
+  it("has a size for every photo it shows", () => {
+    for (const l of FACEBOOK_LAYOUTS) expect(l.tiles).toHaveLength(l.count)
+  })
+})
+
+describe("To Shoot leaves out pages already shot", () => {
+  it("hides a page once its shoot date (or last shoot day) is before today", () => {
+    const past = item({ id: "past", status: "To Shoot", shoot: { start: "2026-05-01", end: null } })
+    const ongoing = item({ id: "on", status: "To Shoot", shoot: { start: "2026-05-01", end: "2026-05-10" } })
+    const today = item({ id: "today", status: "To Shoot", shoot: { start: "2026-05-10T09:00", end: null } })
+    const undated = item({ id: "none", status: "To Shoot" })
+    expect(ids(toShootView([past, ongoing, today, undated], "2026-05-10")).sort()).toEqual(["none", "on", "today"])
   })
 })
