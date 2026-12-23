@@ -499,3 +499,11 @@ describe("To Shoot leaves out pages already shot", () => {
     expect(ids(toShootView([past, ongoing, today, undated], "2026-05-10")).sort()).toEqual(["none", "on", "today"])
   })
 })
+
+describe("Turning Edited off", () => {
+  it("puts the page back in To Edit", () => {
+    const done = { status: "Ready to Post", categories: ["Post"], edited: true, post: { start: null, end: null }, edit: { start: null, end: null } }
+    expect(withScheduleRules(done, { edited: false }).status).toBe("To Edit")
+    expect(withScheduleRules(done, { edited: false, status: "Posted" }).status).toBe("Posted")
+  })
+})

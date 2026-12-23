@@ -65,6 +65,12 @@ export function withScheduleRules(
     status = "Ready to Post"
   }
   
+  // Turning Edited off: it needs editing again
+  if (patch.edited === false && item.edited && !("status" in patch)) {
+    next.status = "To Edit"
+    status = "To Edit"
+  }
+
   // If user explicitly changed status to Ready to Post
   if (patch.status === "Ready to Post" && !("edited" in patch)) {
     next.edited = true
