@@ -5,7 +5,8 @@ import { Dropdown } from "@/components/ui/Dropdown"
 import { useMemo, useState } from "react"
 import { Check, ChevronLeft, ChevronRight, Plus } from "lucide-react"
 import { itemTimeline, orderBatches, orderFor, orderStage, orderTimeline } from "@/lib/planner/clothing"
-import { addDaysISO, formatDate, formatSchedule, moveSchedule, scheduleCovers, todayISO, weekday, type DateField } from "@/lib/planner/dates"
+import { addDaysISO, formatDate, formatSchedule, moveSchedule, scheduleCovers, todayISO, weekday, type DateField, type Schedule } from "@/lib/planner/dates"
+import { POST_KIND_LABEL, hasSeparatePostTimes, postSchedules, postTimeFor, withPostTime, type PostKind } from "@/lib/planner/postTimes"
 import { GROUP_DOT, STATUS_OPTIONS, STATUS_STYLES, statusGroup } from "@/lib/planner/options"
 import { matchesSearch, toEditView, toPostView, toShootView } from "@/lib/planner/views"
 import type { ContentDTO } from "@/lib/planner/types"
@@ -16,7 +17,9 @@ import { QuickAdd } from "./QuickAdd"
 import type { Planner } from "./usePlanner"
 
 type Mode = "shoot-week" | "shoot-month" | "edit" | "post"
-type CalEvent = { key: string; item: ContentDTO; kind: "date" | "order" | "return" | "delivery"; date?: string }
+type CalEvent = { key: string; item: ContentDTO; kind: "date" | "order" | "return" | "delivery"; date?: string; postKind?: PostKind | null; schedule?: Schedule }
+/** Which of a page's separate post times a dragged card is */
+const POST_KIND_DRAG_TYPE = "application/x-ig-post-kind"
 
 const MODES: { id: Mode; label: string }[] = [
   { id: "shoot-week", label: "Shoot · Week" },
@@ -82,7 +85,8 @@ export function ContentCalendar({
   }, [cursor, isWeek])
 
   const visible = useMemo(() => {
-    return items.filter((i) => i[field].start && matchesSearch(i, query) && (statusFilter === "All" || i.status === statusFilter))
+    // Edited pages are done with editing: they leave the Edit calendar
+    return items.filter((i) => i[field].start && !(field === "edit" && i.edited) && matchesSearch(i, query) && (statusFilter === "All" || i.status === statusFilter))
   }, [items, query, statusFilter, field])
 
   // Everything in the matching database tab that has no date for this calendar yet
@@ -92,7 +96,14 @@ export function ContentCalendar({
   }, [items, field, query, statusFilter])
 
   const eventsOn = (day: string): CalEvent[] => {
-    const out: CalEvent[] = visible.filter((i) => scheduleCovers(i[field], day)).map((item) => ({ key: `${item.id}-${field}`, item, kind: "date" }))
+    const out: CalEvent[] =
+      field === "post"
+        ? visible.flatMap((item) =>
+            postSchedules(item)
+              .filter((p) => scheduleCovers(p.schedule, day))
+              .map((p) => ({ key: `${item.id}-post-${p.kind ?? ""}`, item, kind: "date" as const, postKind: p.kind, schedule: p.schedule })),
+          )
+        : visible.filter((i) => scheduleCovers(i[field], day)).map((item) => ({ key: `${item.id}-${field}`, item, kind: "date" }))
     if (field === "shoot" && SHEIN_ENABLED) {
       // App addition: SHEIN order/return deadlines alongside shoots.
       for (const order of planner.orders) {
@@ -135,20 +146,25 @@ export function ContentCalendar({
         </button>
       )
     }
-    const sched = item[field]
+    const sched = e.schedule ?? item[field]
+    const kindLabel = e.postKind ? POST_KIND_LABEL[e.postKind] : null
     return (
       <button
         key={e.key}
         draggable
         onDragStart={(ev) => {
           ev.dataTransfer.setData("text/plain", item.id)
+          if (e.postKind) ev.dataTransfer.setData(POST_KIND_DRAG_TYPE, e.postKind)
           ev.dataTransfer.effectAllowed = "move"
         }}
         onClick={() => onOpen(item)}
-        title={item.title}
+        title={kindLabel ? `${kindLabel}: ${item.title}` : item.title}
         className={`w-full text-left rounded-md border border-soft-200 bg-white hover:border-soft-300 hover:shadow-sm cursor-pointer active:cursor-grabbing ${compact ? "px-1.5 py-1" : "px-2 py-1.5"} flex flex-col gap-1`}
       >
-        <span className={`text-xs font-medium text-zinc-900 leading-snug ${compact ? "truncate" : "break-words"}`}>{item.title}</span>
+        <span className={`text-xs font-medium text-zinc-900 leading-snug ${compact ? "truncate" : "break-words"}`}>
+          {kindLabel && <span className="font-semibold text-zinc-500">{kindLabel} · </span>}
+          {item.title}
+        </span>
         {compact ? (
           <span className={`h-1 w-6 rounded-full ${GROUP_DOT[statusGroup(item.status) ?? "To-do"]}`} />
         ) : (
@@ -159,7 +175,7 @@ export function ContentCalendar({
                 {item.edited && <Check size={11} />} {item.edited ? "Edited" : "Not edited"}
               </span>
             )}
-            {field === "post" && <CategoryBadges value={item.categories} />}
+            {field === "post" && !kindLabel && <CategoryBadges value={item.categories} />}
             {field !== "edit" && <span className="text-[11px] text-zinc-500">{formatSchedule(sched)}</span>}
           </span>
         )}
@@ -191,6 +207,12 @@ export function ContentCalendar({
       setDragOver(null)
       const item = byId.get(e.dataTransfer.getData("text/plain"))
       if (!item) return
+      // One of a page's separate post times: only that one moves
+      const kind = e.dataTransfer.getData(POST_KIND_DRAG_TYPE) as PostKind | ""
+      if (field === "post" && kind && hasSeparatePostTimes(item.categories)) {
+        update(item.id, { postTimes: withPostTime(item, kind, moveSchedule(postTimeFor(item, kind), day)) })
+        return
+      }
       // Only this calendar's date field changes (time of day and range length are kept). The status follows the
       // usual rules (a post date moves To Schedule on to To Edit).
       update(item.id, { [field]: moveSchedule(item[field], day) })

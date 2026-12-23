@@ -9,7 +9,7 @@ import { SlotItem } from "@/types";
 import { removeRepeatedPhotos } from "@/lib/feedRepair";
 import { alreadyIn, type PhotoDropMode, withoutMoved } from "@/lib/photoDrag";
 import { mergeLinked, syncLinked } from "@/lib/linkedSlots";
-import { FacebookFeedView } from "@/components/grid/FacebookFeedView";
+import { FacebookProfileView } from "@/components/grid/FacebookProfileView";
 import { getLiveGrid } from "@/app/actions/instagram";
 import { CalendarView } from "@/components/calendar/CalendarView";
 import { ProfileHeader } from "@/components/grid/ProfileHeader";
@@ -42,7 +42,6 @@ import {
   PlusCircle,
   Check,
   Archive,
-  Newspaper,
 } from "lucide-react";
 import { setItem, getItem, removeItem, saveFeedBackup } from "@/lib/idb";
 import { useConfirmModal, ConfirmModal } from "@/components/ui/ConfirmModal";
@@ -221,6 +220,8 @@ export function DashboardClient() {
     "All" | "Reel" | "Story" | "Facebook" | "Placeholders" | "Inspo"
   >("All");
   const deviceView = "phone" as const;
+  /** Which app the phone shows: the Instagram profile and grid, or the Facebook version */
+  const [platform, setPlatform] = useState<"instagram" | "facebook">("instagram");
   const { confirm, modalProps } = useConfirmModal();
   const { askName, namePrompt } = useNamePrompt();
   /** A new story folder, named first (Cancel makes nothing); it opens straight away. */
@@ -256,7 +257,12 @@ export function DashboardClient() {
       const savedUI = localStorage.getItem("ig-curator-ui-state");
       if (savedUI) {
         const state = JSON.parse(savedUI);
-        if (state.gridFilter) setGridFilter(state.gridFilter);
+        // The Facebook tab became its own Facebook version of the profile
+        if (state.gridFilter === "Facebook") {
+          setPlatform("facebook");
+          setGridFilter("All");
+        } else if (state.gridFilter) setGridFilter(state.gridFilter);
+        if (state.platform === "facebook") setPlatform("facebook");
         if (state.activeStoryFolderId !== undefined) setActiveStoryFolderId(state.activeStoryFolderId);
         if (state.activeInspoFolderId !== undefined) setActiveInspoFolderId(state.activeInspoFolderId);
       }
@@ -268,11 +274,12 @@ export function DashboardClient() {
     try {
       localStorage.setItem("ig-curator-ui-state", JSON.stringify({
         gridFilter,
+        platform,
         activeStoryFolderId,
         activeInspoFolderId,
       }));
     } catch (e) {}
-  }, [gridFilter, activeStoryFolderId, activeInspoFolderId]);
+  }, [gridFilter, platform, activeStoryFolderId, activeInspoFolderId]);
 
   // Search & Match Navigation State
   const [searchQuery, setSearchQuery] = useState("");
@@ -1339,6 +1346,40 @@ export function DashboardClient() {
                   id="main-scroll-container"
                   className="flex-1 overflow-y-auto no-scrollbar pb-6 relative"
                 >
+                  {/* Instagram or Facebook version */}
+                  <div className="flex justify-center px-4 pt-3 sm:pt-0 pb-1 bg-white">
+                    <div role="tablist" aria-label="App" className="inline-flex rounded-full bg-zinc-100 p-0.5">
+                      {(
+                        [
+                          ["instagram", "Instagram"],
+                          ["facebook", "Facebook"],
+                        ] as const
+                      ).map(([value, label]) => (
+                        <button
+                          key={value}
+                          role="tab"
+                          aria-selected={platform === value}
+                          onClick={() => {
+                            setPlatform(value);
+                            document.getElementById("main-scroll-container")?.scrollTo({ top: 0 });
+                          }}
+                          className={`px-3 h-7 rounded-full text-[11px] font-semibold cursor-pointer transition-all ${
+                            platform === value ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-900"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {platform === "facebook" ? (
+                    <FacebookProfileView
+                      pages={facebookPages}
+                      signedIn={status === "authenticated"}
+                      onOpen={(id) => window.dispatchEvent(new CustomEvent(FEED_SELECT_EVENT, { detail: id }))}
+                    />
+                  ) : (
+                  <>
                   <ProfileHeader
                     session={session}
                     status={status}
@@ -1406,7 +1447,6 @@ export function DashboardClient() {
                           ["All", "Posts", Grid3X3],
                           ["Reel", "Reels", Clapperboard],
                           ["Story", "Stories", Circle],
-                          ["Facebook", "Facebook", Newspaper],
                         ] as const
                       ).map(([value, label, Icon]) => {
                         const isActive = gridFilter === value;
@@ -1443,11 +1483,6 @@ export function DashboardClient() {
                           photos.
                         </p>
                       </div>
-                    ) : gridFilter === "Facebook" ? (
-                      <FacebookFeedView
-                        pages={facebookPages}
-                        onOpen={(id) => window.dispatchEvent(new CustomEvent(FEED_SELECT_EVENT, { detail: id }))}
-                      />
                     ) : gridFilter === "Story" ? (
                       activeStoryFolderId && items.find((i) => i.id === activeStoryFolderId) ? (
                         <StoryFolderView
@@ -1570,6 +1605,8 @@ export function DashboardClient() {
                       />
                     )}
                   </div>
+                  </>
+                  )}
                 </div>
               </div>
             {/* Floating Editor Panel: Side-pane on Desktop, Native Bottom Sheet on Mobile */}

@@ -44,7 +44,18 @@ function PhotoGrid({ urls }: { urls: string[] }) {
 }
 
 /** Pages with the Facebook category, previewed as Facebook posts. Tapping one opens its page in the planner. */
-export function FacebookFeedView({ pages, onOpen }: { pages: FacebookPage[]; onOpen: (id: string) => void }) {
+export function FacebookFeedView({
+  pages,
+  onOpen,
+  name: nameProp,
+  avatarUrl: avatarProp,
+}: {
+  pages: FacebookPage[];
+  onOpen: (id: string) => void;
+  /** The Facebook profile's name and picture (else the Instagram profile's) */
+  name?: string;
+  avatarUrl?: string;
+}) {
   const [profile, setProfile] = useState<{ username?: string; avatarUrl?: string }>({});
   useEffect(() => {
     const load = () => {
@@ -70,7 +81,8 @@ export function FacebookFeedView({ pages, onOpen }: { pages: FacebookPage[]; onO
     );
   }
 
-  const name = profile.username || "You";
+  const name = nameProp || profile.username || "You";
+  const avatarUrl = avatarProp || profile.avatarUrl;
   return (
     <div className="flex flex-col gap-2 bg-zinc-100 pb-20">
       {pages.map((page) => (
@@ -82,8 +94,8 @@ export function FacebookFeedView({ pages, onOpen }: { pages: FacebookPage[]; onO
           data-no-outline
         >
           <header className="flex items-center gap-2 px-3 pt-3">
-            {profile.avatarUrl ? (
-              <LocalMediaImage src={profile.avatarUrl} alt="" className="w-9 h-9 rounded-full object-cover" />
+            {avatarUrl ? (
+              <LocalMediaImage src={avatarUrl} alt="" className="w-9 h-9 rounded-full object-cover" />
             ) : (
               <div className="w-9 h-9 rounded-full bg-zinc-300" />
             )}

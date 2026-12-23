@@ -1,4 +1,5 @@
 import type { DateField, Schedule } from "./dates"
+import type { PostTimes } from "./postTimes"
 
 export type Location = {
   name: string
@@ -27,6 +28,8 @@ export type ContentDTO = {
   shoot: Schedule
   edit: Schedule
   post: Schedule
+  /** Separate post times when a page is more than one of Post, Reels and Story; Post Now is the earliest. */
+  postTimes: PostTimes | null
   pinterestUrl: string | null
   location: Location | null
   body: string
@@ -50,6 +53,7 @@ export type ContentPatch = Partial<
     | "shoot"
     | "edit"
     | "post"
+    | "postTimes"
     | "pinterestUrl"
     | "location"
     | "body"
@@ -154,7 +158,7 @@ export type FeedReorderStories = { folderId: string; urls: string[] }
 
 /** Fired by the planner with the pages that have the Facebook category, for the phone's Facebook tab. */
 export const PLANNER_FACEBOOK_EVENT = "planner:facebook"
-export type FacebookPage = { id: string; title: string; status: string; post: string | null; urls: string[] }
+export type FacebookPage = { id: string; title: string; status: string; post: string | null; urls: string[]; reel?: boolean }
 
 /** Fired by the planner with the story folders of Posted pages: they leave the Stories tab (kept, not deleted). */
 export const PLANNER_POSTED_FOLDERS_EVENT = "planner:posted-folders"

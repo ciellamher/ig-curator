@@ -3,7 +3,7 @@
 
 import { after } from "next/server"
 import crypto from "node:crypto"
-import type { CalendarEvent, Content, ClothingOrder } from "@prisma/client"
+import { Prisma, type CalendarEvent, type Content, type ClothingOrder } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { SHEIN_ENABLED } from "@/lib/features"
 import {
@@ -18,6 +18,7 @@ import {
 } from "@/lib/planner/calendarEvents"
 import { isValidScheduleValue, type Schedule } from "@/lib/planner/dates"
 import { withScheduleRules } from "@/lib/planner/rules"
+import { POST_KINDS, postTimeFor, readPostTimes, withPostTime, type PostKind } from "@/lib/planner/postTimes"
 import type { ContentDTO, OrderDTO } from "@/lib/planner/types"
 
 export const GOOGLE_SCOPE = "https://www.googleapis.com/auth/calendar.app.created"
@@ -119,7 +120,7 @@ function toItem(c: Content): ContentDTO {
     id: c.id, parentId: c.parentId, title: c.title, status: c.status, categories: c.categories, edited: c.edited,
     clothingStatus: c.clothingStatus, orderedAt: c.orderedAt?.toISOString() ?? null, deliveredAt: c.deliveredAt?.toISOString() ?? null,
     orderId: c.orderId, shoot: { start: c.shootStart, end: c.shootEnd }, edit: { start: c.editStart, end: c.editEnd },
-    post: { start: c.postStart, end: c.postEnd }, pinterestUrl: null, location: null, body: "", slotId: c.slotId,
+    post: { start: c.postStart, end: c.postEnd }, postTimes: readPostTimes(c.postTimes), pinterestUrl: null, location: null, body: "", slotId: c.slotId,
     contentType: c.contentType, extraSlots: null, hiddenFromFeed: c.hiddenFromFeed, media: [], createdAt: c.createdAt.toISOString(), updatedAt: c.updatedAt.toISOString(),
   }
 }
@@ -170,27 +171,31 @@ async function pullMovedEvents(userId: string, events: GoogleEvent[], existing: 
     if (ev.status === "cancelled") continue // deleted in Google: it's put back on the next push
     const row = byGoogleId.get(ev.id)
     if (!row) continue
-    const [contentId, field] = row.key.split(":") as [string, Field]
+    const [contentId, rawField] = row.key.split(":")
+    // "post-Story" etc.: one of a page's separate post times
+    const kind = rawField.startsWith("post-") ? (rawField.slice(5) as PostKind) : null
+    const field = (kind ? "post" : rawField) as Field
     const page = pages.get(contentId)
     const win = googleWindow(ev)
-    if (!(field in FIELDS) || !page || !win) continue
+    if (!(field in FIELDS) || !page || !win || (kind && !POST_KINDS.includes(kind))) continue
     // What Google was last sent. Events from before that was recorded: the planner's current dates, but only if
     // they haven't changed since the last send (else Google just hasn't been updated yet — that's not a move).
     const wanted = desiredByKey.get(row.key)
     const sent = row.start && row.end ? { start: row.start, end: row.end } : wanted && hashOf(wanted.body) === row.hash ? sentWindow(wanted.body) : null
     if (!sent || (sent.start === win.start && sent.end === win.end)) continue
 
+    const item = toItem(page)
     const [startCol, endCol] = FIELDS[field]
-    const previous: Schedule = { start: page[startCol], end: page[endCol] }
+    const previous: Schedule = kind ? postTimeFor(item, kind) : { start: page[startCol], end: page[endCol] }
     const next = scheduleFromGoogle(win, previous)
     await prisma.calendarEvent.update({ where: { id: row.id }, data: { start: win.start, end: win.end } })
     if (!next.start || !isValidScheduleValue(next.start) || (next.end && !isValidScheduleValue(next.end))) continue
     if (next.start === previous.start && next.end === previous.end) continue
 
     // Same automatic rules as the planner (moving Post Now moves the edit date, etc.)
-    const item = toItem(page)
-    const patch = withScheduleRules(item, { [field]: next })
+    const patch = withScheduleRules(item, kind ? { postTimes: withPostTime(item, kind, next) } : { [field]: next })
     const data: Record<string, unknown> = {}
+    if (patch.postTimes !== undefined) data.postTimes = patch.postTimes ?? Prisma.DbNull
     for (const f of Object.keys(FIELDS) as Field[]) {
       const value = patch[f]
       if (value) {

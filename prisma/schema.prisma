@@ -138,6 +138,8 @@ model Content {
   editEnd    String?
   postStart  String? // "Post Now": a planned posting date, never a publishing action
   postEnd    String?
+  // Separate post times when a page is more than one of Post, Reels and Story: { "Post": { start, end }, "Story": … }
+  postTimes  Json?
 
   pinterestUrl String?
   location     Json? // { name, address, latitude, longitude, placeId }

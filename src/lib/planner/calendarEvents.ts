@@ -3,6 +3,7 @@
 
 import { orderStage, orderTimeline } from "./clothing"
 import { addDaysISO, datePart, timePart, type Schedule } from "./dates"
+import { POST_KIND_LABEL, postSchedules } from "./postTimes"
 import type { ContentDTO, OrderDTO } from "./types"
 
 export const CALENDAR_TIMEZONE = "Asia/Manila"
@@ -65,7 +66,12 @@ export function desiredCalendarEvents(items: ContentDTO[], orders: OrderDTO[], o
     const title = item.title || "Untitled"
     if (item.shoot.start) out.push({ key: `${item.id}:shoot`, body: body(`Shoot — ${title}`, item.shoot, true, opts.appUrl) })
     if (item.edit.start && !item.edited) out.push({ key: `${item.id}:edit`, body: body(`Edit — ${title}`, item.edit, true, opts.appUrl) })
-    if (item.post.start) out.push({ key: `${item.id}:post`, body: body(`Post — ${title}`, item.post, false, opts.appUrl) })
+    // A page with separate post, reel and story times gets an event for each ("<id>:post-Story")
+    for (const { kind, schedule } of postSchedules(item)) {
+      if (!schedule.start) continue
+      if (!kind) out.push({ key: `${item.id}:post`, body: body(`Post — ${title}`, schedule, false, opts.appUrl) })
+      else out.push({ key: `${item.id}:post-${kind}`, body: body(`Post ${POST_KIND_LABEL[kind]} — ${title}`, schedule, false, opts.appUrl) })
+    }
   }
   if (opts.shein) {
     for (const order of orders) {

@@ -13,12 +13,12 @@ import {
   orderTimeline,
 } from "@/lib/planner/clothing"
 import { compareNullsLast, formatDate } from "@/lib/planner/dates"
-import { CLOTHING_STYLES, STATUS_STYLES } from "@/lib/planner/options"
+import { CLOTHING_STYLES } from "@/lib/planner/options"
 import { matchesSearch, outfitsView, shootDateOf } from "@/lib/planner/views"
 import type { ContentDTO, OrderDTO } from "@/lib/planner/types"
 import { ContentRows, type Column } from "./ContentRows"
 import { BulkBar, useSelection } from "./Selection"
-import { Badge, CommitInput, DateInput, Thumb } from "./Fields"
+import { Badge, CommitInput, DateInput, StatusSelect, Thumb } from "./Fields"
 import { Section } from "./Section"
 import type { Planner } from "./usePlanner"
 
@@ -183,8 +183,11 @@ function OrderCard({ order, planner, onOpen }: { order: OrderDTO; planner: Plann
                     <span className="text-xs leading-snug break-words">{c.title}</span>
                     <span className="text-[11px] opacity-60">shoot {formatDate(shootDateOf(c, byId)) || "—"}</span>
                   </span>
-                  <Badge value={c.status} styles={dark ? { [c.status]: "bg-white/15 text-white" } : STATUS_STYLES} />
                 </button>
+                {/* Change the status right here, without opening the page */}
+                <div className="shrink-0">
+                  <StatusSelect value={c.status} onChange={(status) => planner.update(c.id, { status })} />
+                </div>
                 <button onClick={() => toggle(c.id)} aria-label={`Remove ${c.title} from order`} className="p-1 rounded opacity-50 hover:opacity-100 cursor-pointer">
                   <X size={12} />
                 </button>

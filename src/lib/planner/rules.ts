@@ -2,6 +2,7 @@
 
 import { addDaysISO, datePart } from "./dates"
 import type { ContentDTO, ContentPatch } from "./types"
+import { hasSeparatePostTimes, postFromTimes, postKindsOf, postTimeFor, shiftPostTimes, type PostTimes } from "./postTimes"
 
 /** Story-only content is edited 3 days before it goes up; anything that is also a post or reel, a week before. */
 export const STORY_EDIT_LEAD_DAYS = 3
@@ -19,18 +20,39 @@ export function autoEditDate(postStart: string | null, categories: string[]): st
 
 /**
  * Adds the automatic changes a patch implies:
+ * - separate post times keep Post Now at the earliest of them;
+ * - removing Post Now removes Edit Date too;
  * - setting Post Now (or changing categories) moves Edit Date to 3 days (Story) / 1 week (Post, Reels) before it;
  * - an item waiting in "To Schedule" moves to "To Edit" once it has a post date;
  * - an item in "To Edit" with neither an edit date nor a post date goes back to "To Schedule".
  */
-export function withScheduleRules(item: Pick<ContentDTO, "status" | "categories" | "post" | "edit" | "edited">, patch: ContentPatch): ContentPatch {
+export function withScheduleRules(
+  item: Pick<ContentDTO, "status" | "categories" | "post" | "edit" | "edited"> & { postTimes?: PostTimes | null },
+  patch: ContentPatch,
+): ContentPatch {
   const next: ContentPatch = { ...patch }
   const categories = patch.categories ?? item.categories
-  const post = patch.post ?? item.post
 
-  if (("post" in patch || "categories" in patch) && post.start && !("edit" in patch)) {
+  // Separate post times (Post + Story, Reels + Story…): Post Now is the earliest of them, and moving or clearing
+  // Post Now itself moves or clears them all
+  if (patch.postTimes && !("post" in patch)) {
+    next.post = postFromTimes(categories, patch.postTimes)
+  } else if ("post" in patch && !("postTimes" in patch) && item.postTimes) {
+    next.postTimes = hasSeparatePostTimes(categories) ? shiftPostTimes(item, patch.post ?? { start: null, end: null }) : null
+  } else if ("categories" in patch && !("post" in patch) && !("postTimes" in patch) && item.postTimes) {
+    const times = Object.fromEntries(postKindsOf(categories).map((k) => [k, postTimeFor(item, k)]))
+    const earliest = postFromTimes(categories, times)
+    if (earliest.start !== item.post.start || earliest.end !== item.post.end) next.post = earliest
+  }
+  const post = next.post ?? item.post
+
+  if (("post" in next || "categories" in patch) && post.start && !("edit" in patch)) {
     const edit = autoEditDate(post.start, categories)
     if (edit !== item.edit.start || item.edit.end) next.edit = { start: edit, end: null }
+  }
+  // Removing the post date removes the edit date that was counted back from it
+  if ("post" in next && !post.start && item.post.start && !("edit" in patch) && (item.edit.start || item.edit.end)) {
+    next.edit = { start: null, end: null }
   }
 
   const edit = next.edit ?? item.edit

@@ -5,7 +5,8 @@ import { Dropdown } from "@/components/ui/Dropdown"
 import { useEffect, useRef, useState } from "react"
 import { CalendarClock, Check, CheckCheck, MapPin, Plus, Trash2, X } from "lucide-react"
 import { RETURN_WINDOW_DAYS, clothingAlert, itemTimeline, orderAlert, orderFor } from "@/lib/planner/clothing"
-import { formatDate } from "@/lib/planner/dates"
+import { formatDate, type Schedule } from "@/lib/planner/dates"
+import { POST_KIND_LABEL, hasSeparatePostTimes, postKindsOf, postTimeFor, withPostTime, type PostKind } from "@/lib/planner/postTimes"
 import { STATUS_STYLES } from "@/lib/planner/options"
 import { batchOptionsFor, isBatchTitle } from "@/lib/planner/views"
 import { autoEditDate, editLeadDays } from "@/lib/planner/rules"
@@ -74,6 +75,12 @@ export function ItemDrawer({
   // A page without a post/reel box is edited as a "slot" of its own: its photos, title and post time
   const [photoIndex, setPhotoIndex] = useState(0)
   const pageUrls = item.media.map((m) => m.url)
+  // Separate post times (e.g. a post and a story): the page's own editor sets the one it stands for
+  const separateTimes = hasSeparatePostTimes(item.categories)
+  const slotKind: PostKind | null = !separateTimes ? null : storyFolderSlotId && item.categories.includes("Story") ? "Story" : postKindsOf(item.categories)[0]
+  const slotPost = slotKind ? postTimeFor(item, slotKind) : item.post
+  const setPost = (kind: PostKind | null, post: Schedule) =>
+    update(item.id, kind ? { postTimes: withPostTime(item, kind, post) } : { post })
   const pageSlot: SlotItem = {
     id: item.id,
     type: pageUrls.length ? (pageUrls[Math.min(photoIndex, pageUrls.length - 1)].includes("-video-") ? "video" : "image") : "placeholder",
@@ -81,7 +88,7 @@ export function ItemDrawer({
     currentUrlIndex: Math.min(photoIndex, Math.max(0, pageUrls.length - 1)),
     hexColor: "#E4E4E7",
     text: item.title,
-    scheduledTime: item.post.start ? (item.post.start.length === 10 ? `${item.post.start}T09:00` : item.post.start) : "",
+    scheduledTime: slotPost.start ? (slotPost.start.length === 10 ? `${slotPost.start}T09:00` : slotPost.start) : "",
     contentType: storyFolderSlotId ? "Story" : "Post",
   }
   useEffect(() => {
@@ -182,7 +189,7 @@ export function ItemDrawer({
                   if (typeof changes.currentUrlIndex === "number") setPhotoIndex(changes.currentUrlIndex)
                   if (typeof changes.contentType === "string") update(item.id, { contentType: changes.contentType as any })
                   if (typeof changes.text === "string" && changes.text.trim() && changes.text.trim() !== item.title) update(item.id, { title: changes.text.trim() })
-                  if (typeof changes.scheduledTime === "string") update(item.id, { post: { start: changes.scheduledTime ? changes.scheduledTime.slice(0, 16) : null, end: null } })
+                  if (typeof changes.scheduledTime === "string") setPost(slotKind, { start: changes.scheduledTime ? changes.scheduledTime.slice(0, 16) : null, end: null })
                 }}
                 onDeleteSlot={() => onDelete(item)}
               />
@@ -224,7 +231,19 @@ export function ItemDrawer({
             {DATE_FIELDS.map(({ field, label }) => (
               <div key={field} ref={field === "post" ? postRef : undefined}>
                 <Row label={label}>
-                  <ScheduleEditor label={label} value={item[field]} onChange={(s) => update(item.id, { [field]: s })} />
+                  {field === "post" && separateTimes ? (
+                    <div className="flex flex-col gap-2.5">
+                      {postKindsOf(item.categories).map((kind) => (
+                        <div key={kind} className="flex flex-col gap-1">
+                          <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{POST_KIND_LABEL[kind]}</span>
+                          <ScheduleEditor label={`${POST_KIND_LABEL[kind]} post time`} value={postTimeFor(item, kind)} onChange={(s) => setPost(kind, s)} />
+                        </div>
+                      ))}
+                      <p className="text-xs text-zinc-400">Each one has its own time. Post Now is the earliest.</p>
+                    </div>
+                  ) : (
+                    <ScheduleEditor label={label} value={item[field]} onChange={(s) => update(item.id, { [field]: s })} />
+                  )}
                   {field === "shoot" && !item.shoot.start && t.shootDate && <p className="text-xs text-zinc-400 mt-1">Batch shoots {formatDate(t.shootDate)}</p>}
                   {field === "edit" && autoEdit && (
                     <p className="text-xs text-zinc-400 mt-1">

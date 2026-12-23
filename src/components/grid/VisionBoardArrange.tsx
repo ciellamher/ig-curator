@@ -5,8 +5,10 @@ import { createPortal } from "react-dom";
 import {
   DndContext,
   DragOverlay,
+  KeyboardSensor,
   MouseSensor,
   TouchSensor,
+  closestCenter,
   pointerWithin,
   rectIntersection,
   useDraggable,
@@ -15,8 +17,11 @@ import {
   useSensors,
   type CollisionDetection,
   type DragMoveEvent,
+  type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { Download, RotateCcw, X, Plus } from "lucide-react";
 import { BOARD_WIDTH, boardTop, downloadVisionBoardCollage, isVideoUrl, layoutBoard, type Placed } from "@/lib/visionBoardCollage";
 import { applyArrangement, loadArrangement, moveItem, photoKey, saveArrangement } from "@/lib/visionBoardOrder";
@@ -68,14 +73,87 @@ function Media({ url, onSize }: { url: string; onSize?: (size: Size) => void }) 
   );
 }
 
+/** The photo's place in the order, matching the Order grid */
+function NumberBadge({ n, small }: { n: number; small?: boolean }) {
+  return (
+    <span
+      className={`pointer-events-none absolute top-1 left-1 min-w-5 h-5 px-1 rounded-full bg-white/90 text-zinc-950 font-bold flex items-center justify-center shadow-sm tabular-nums ${small ? "text-[10px]" : "text-[11px]"}`}
+    >
+      {n}
+    </span>
+  );
+}
+
+function HideButton({ onHide }: { onHide: () => void }) {
+  return (
+    <button
+      type="button"
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+      onClick={onHide}
+      className="absolute top-1 right-1 p-1 rounded-full bg-black/55 text-white opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:bg-black/75 transition-opacity cursor-pointer"
+      title="Leave out of the download"
+      aria-label="Leave this photo out of the download"
+    >
+      <X size={12} strokeWidth={2.6} />
+    </button>
+  );
+}
+
+/** A square in the Order grid: same-size squares in reading order, so where a photo lands is never a surprise */
+function OrderTile({ photo, n, onSize, onHide }: { photo: Photo; n: number; onSize: (size: Size) => void; onHide: () => void }) {
+  const s = useSortable({ id: photo.id });
+  return (
+    <div
+      ref={s.setNodeRef}
+      {...s.attributes}
+      {...s.listeners}
+      style={{ transform: CSS.Translate.toString(s.transform), transition: s.transition }}
+      className={`group relative aspect-square rounded-lg overflow-hidden bg-soft-100 cursor-grab active:cursor-grabbing touch-manipulation outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 ${
+        s.isDragging ? "z-10 shadow-2xl ring-2 ring-zinc-950 scale-105" : ""
+      }`}
+      aria-label={`Photo ${n}; drag to change its place`}
+    >
+      <Media url={photo.url} onSize={onSize} />
+      <NumberBadge n={n} small />
+      <HideButton onHide={onHide} />
+    </div>
+  );
+}
+
+function OrderGrid({ photos, onMove, onSize, onHide }: { photos: Photo[]; onMove: (fromId: string, toId: string) => void; onSize: (id: string) => (size: Size) => void; onHide: (id: string) => void }) {
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (over && over.id !== active.id) onMove(String(active.id), String(over.id));
+  };
+  if (!photos.length) return <p className="py-10 text-center text-sm text-slate-400">Every photo is left out. Add some back below.</p>;
+  return (
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <SortableContext items={photos.map((p) => p.id)} strategy={rectSortingStrategy}>
+        <div className="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-4 gap-1.5">
+          {photos.map((p, i) => (
+            <OrderTile key={p.id} photo={p} n={i + 1} onSize={onSize(p.id)} onHide={() => onHide(p.id)} />
+          ))}
+        </div>
+      </SortableContext>
+    </DndContext>
+  );
+}
+
 function BoardTile({
   photo,
+  n,
   tile,
   scale,
   onSize,
   onHide,
 }: {
   photo: Photo;
+  n: number;
   tile: Placed<Size>;
   scale: number;
   onSize: (size: Size) => void;
@@ -100,16 +178,8 @@ function BoardTile({
     >
       <Media url={photo.url} onSize={onSize} />
       {isOver && <div className="pointer-events-none absolute inset-0 ring-4 ring-inset ring-zinc-950 bg-white/20" style={{ borderRadius: RADIUS * scale }} />}
-      <button
-        type="button"
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={onHide}
-        className="absolute top-1.5 right-1.5 p-1 rounded-full bg-black/55 text-white opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:bg-black/75 transition-opacity cursor-pointer"
-        title="Leave out of the download"
-        aria-label="Leave this photo out of the download"
-      >
-        <X size={12} strokeWidth={2.6} />
-      </button>
+      <NumberBadge n={n} />
+      <HideButton onHide={onHide} />
     </div>
   );
 }
@@ -137,6 +207,8 @@ export function VisionBoardArrange({ urls, boardId, title, countLabel, onClose }
   const [activeId, setActiveId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [width, setWidth] = useState(0);
+  /** On phones one shows at a time: the simple Order grid or the Board preview (side by side on big screens) */
+  const [view, setView] = useState<"order" | "board">("order");
   const boardRef = useRef<HTMLDivElement>(null);
 
   // The preview is the real 1080px-wide board, scaled down to fit
@@ -204,6 +276,10 @@ export function VisionBoardArrange({ urls, boardId, title, countLabel, onClose }
     setActiveId(null);
   };
 
+  const movePhoto = (fromId: string, toId: string) =>
+    setPhotos((list) => moveItem(list, list.findIndex((p) => p.id === fromId), list.findIndex((p) => p.id === toId)));
+  const hide = (id: string) => setHidden((h) => new Set(h).add(id));
+
   const setSize = (id: string) => (size: Size) =>
     setSizes((s) => (s[id]?.w === size.w && s[id]?.h === size.h ? s : { ...s, [id]: size }));
 
@@ -229,7 +305,7 @@ export function VisionBoardArrange({ urls, boardId, title, countLabel, onClose }
   const modal = (
     <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/30 backdrop-blur-sm p-0 sm:p-4" onClick={() => !busy && onClose()}>
       <div
-        className="bg-white w-full sm:max-w-xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+        className="bg-white w-full sm:max-w-xl lg:max-w-5xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -238,14 +314,44 @@ export function VisionBoardArrange({ urls, boardId, title, countLabel, onClose }
         <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3">
           <div>
             <h3 className="text-lg font-bold text-slate-900">Arrange vision board</h3>
-            <p className="text-xs text-slate-500 mt-0.5">Drag a photo to a new spot and the others move to make room. This is exactly how the download will look.</p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Drag the numbered squares into the order you want; the board fills in that order, left to right. The board is exactly how the download will look.
+            </p>
           </div>
           <button onClick={onClose} disabled={busy} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg transition-colors cursor-pointer disabled:opacity-40" aria-label="Close">
             <X size={18} />
           </button>
         </div>
 
+        <div className="lg:hidden px-4 sm:px-5 pb-2">
+          <div role="tablist" aria-label="View" className="inline-flex rounded-full bg-zinc-100 p-0.5">
+            {(
+              [
+                ["order", "Order"],
+                ["board", "Board"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                role="tab"
+                aria-selected={view === value}
+                onClick={() => setView(value)}
+                className={`px-3.5 h-7 rounded-full text-xs font-semibold cursor-pointer transition-all ${view === value ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-900"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="flex-1 overflow-y-auto px-4 sm:px-5 pb-3">
+          <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-5 lg:items-start">
+          <section aria-label="Order" className={`${view === "order" ? "" : "hidden"} lg:block`}>
+            <p className="hidden lg:block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-2">Order</p>
+            <OrderGrid photos={shown} onMove={movePhoto} onSize={setSize} onHide={hide} />
+          </section>
+          <section aria-label="Board preview" className={`${view === "board" ? "" : "hidden"} lg:block lg:sticky lg:top-0`}>
+          <p className="hidden lg:block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-2">Board · drag here too</p>
           <DndContext
             sensors={sensors}
             collisionDetection={collision}
@@ -271,9 +377,9 @@ export function VisionBoardArrange({ urls, boardId, title, countLabel, onClose }
                 </div>
               )}
               {scale > 0 &&
-                shown.map((p) => {
+                shown.map((p, i) => {
                   const tile = tileFor.get(p.id);
-                  return tile ? <BoardTile key={p.id} photo={p} tile={tile} scale={scale} onSize={setSize(p.id)} onHide={() => setHidden((h) => new Set(h).add(p.id))} /> : null;
+                  return tile ? <BoardTile key={p.id} photo={p} n={i + 1} tile={tile} scale={scale} onSize={setSize(p.id)} onHide={() => hide(p.id)} /> : null;
                 })}
               {!shown.length && (
                 <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-400">Every photo is left out. Add some back below.</div>
@@ -290,6 +396,8 @@ export function VisionBoardArrange({ urls, boardId, title, countLabel, onClose }
               ) : null}
             </DragOverlay>
           </DndContext>
+          </section>
+          </div>
 
           {leftOut.length > 0 && (
             <div className="mt-4">

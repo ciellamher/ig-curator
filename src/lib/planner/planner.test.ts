@@ -6,6 +6,7 @@ import { categoryForFeedSlot, feedKindsFor, statusForFeedSlot, toggleCategory } 
 import { STATUS_NAMES } from "./options"
 import type { ContentDTO, OrderDTO } from "./types"
 import { editLeadDays, withScheduleRules } from "./rules"
+import { hasSeparatePostTimes, postSchedules, postTimeFor, withPostTime } from "./postTimes"
 import { desiredCalendarEvents, googleWindow, scheduleFromGoogle, sentWindow } from "./calendarEvents"
 import {
   availablePostsView,
@@ -37,6 +38,7 @@ function item(overrides: Partial<ContentDTO> = {}): ContentDTO {
     shoot: { start: null, end: null },
     edit: { start: null, end: null },
     post: { start: null, end: null },
+    postTimes: null,
     pinterestUrl: null,
     location: null,
     body: "",
@@ -408,5 +410,62 @@ describe("scheduleFromGoogle", () => {
   it("matches what was sent, so unmoved events are left alone", () => {
     const [ev] = desiredCalendarEvents([item({ shoot: { start: "2026-10-10", end: null } })], [], { shein: false, appUrl: "x" })
     expect(sentWindow(ev.body)).toEqual({ start: "2026-10-10T09:00", end: "2026-10-10T10:00" })
+  })
+})
+
+describe("Removing Post Now", () => {
+  it("removes the edit date too, and goes back to To Schedule", () => {
+    const dated = { status: "To Edit", categories: ["Post"], edited: false, post: { start: "2026-05-10", end: null }, edit: { start: "2026-05-03", end: null } }
+    const patch = withScheduleRules(dated, { post: { start: null, end: null } })
+    expect(patch.edit).toEqual({ start: null, end: null })
+    expect(patch.status).toBe("To Schedule")
+  })
+  it("keeps an edit date set in the same change", () => {
+    const dated = { status: "To Edit", categories: ["Post"], edited: false, post: { start: "2026-05-10", end: null }, edit: { start: "2026-05-03", end: null } }
+    expect(withScheduleRules(dated, { post: { start: null, end: null }, edit: { start: "2026-05-04", end: null } }).edit?.start).toBe("2026-05-04")
+  })
+})
+
+describe("Separate post times", () => {
+  const page = { status: "To Edit", categories: ["Post", "Story"], edited: false, post: { start: "2026-05-10T18:00", end: null }, edit: { start: "2026-05-03", end: null }, postTimes: null }
+
+  it("only when a page is two or more of Post, Reels and Story", () => {
+    expect(hasSeparatePostTimes(["Post", "Story"])).toBe(true)
+    expect(hasSeparatePostTimes(["Reels", "Story", "Facebook"])).toBe(true)
+    expect(hasSeparatePostTimes(["Post", "Facebook"])).toBe(false)
+  })
+
+  it("start from Post Now, and Post Now is the earliest of them", () => {
+    expect(postTimeFor(page, "Story")).toEqual(page.post)
+    const times = withPostTime(page, "Story", { start: "2026-05-08T09:00", end: null })
+    expect(times).toEqual({ Post: page.post, Story: { start: "2026-05-08T09:00", end: null } })
+    const patch = withScheduleRules(page, { postTimes: times })
+    expect(patch.post).toEqual({ start: "2026-05-08T09:00", end: null })
+    expect(patch.edit?.start).toBe("2026-05-01")
+  })
+
+  it("all move with Post Now, and all clear with it", () => {
+    const split = { ...page, postTimes: { Post: { start: "2026-05-10T18:00", end: null }, Story: { start: "2026-05-12", end: null } } }
+    expect(withScheduleRules(split, { post: { start: "2026-05-13T18:00", end: null } }).postTimes).toEqual({
+      Post: { start: "2026-05-13T18:00", end: null },
+      Story: { start: "2026-05-15", end: null },
+    })
+    const cleared = withScheduleRules(split, { post: { start: null, end: null } })
+    expect(cleared.postTimes).toBeNull()
+    expect(cleared.edit).toEqual({ start: null, end: null })
+  })
+
+  it("Post Now follows the kinds still ticked", () => {
+    const split = { ...page, postTimes: { Post: { start: "2026-05-10T18:00", end: null }, Story: { start: "2026-05-08", end: null } }, post: { start: "2026-05-08", end: null } }
+    expect(withScheduleRules(split, { categories: ["Post"] }).post).toEqual({ start: "2026-05-10T18:00", end: null })
+  })
+
+  it("each gets its own calendar entry and Google Calendar event", () => {
+    const split = item({ categories: ["Post", "Story"], post: { start: "2026-05-08", end: null }, postTimes: { Post: { start: "2026-05-10T18:00", end: null }, Story: { start: "2026-05-08", end: null } } })
+    expect(postSchedules(split).map((p) => p.kind)).toEqual(["Post", "Story"])
+    const keys = desiredCalendarEvents([split], [], { shein: false, appUrl: "x" }).map((e) => e.key)
+    expect(keys).toEqual([`${split.id}:post-Post`, `${split.id}:post-Story`])
+    const single = item({ categories: ["Post"], post: { start: "2026-05-08", end: null } })
+    expect(desiredCalendarEvents([single], [], { shein: false, appUrl: "x" }).map((e) => e.key)).toEqual([`${single.id}:post`])
   })
 })
