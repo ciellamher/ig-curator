@@ -22,7 +22,7 @@ import { CoverPicker } from "./CoverPicker";
 import { MergeWithPost } from "./MergeWithPost";
 import { VisionBoardArrange } from "@/components/grid/VisionBoardArrange";
 import { draggedItemIds, droppedPhotos, isPhotoDrag, PHOTO_DRAG_TYPE, withoutMoved, droppedFiles } from "@/lib/photoDrag";
-import { FEED_REORDER_STORIES_EVENT } from "@/lib/planner/types";
+import { FEED_MERGE_EVENT, FEED_REORDER_STORIES_EVENT, PLANNER_MERGE_EVENT, type PlannedPage } from "@/lib/planner/types";
 
 /** Data type for moving a photo within a box */
 const PHOTO_ORDER_TYPE = "application/x-ig-curator-photo-index";
@@ -62,6 +62,8 @@ interface EditorPanelProps {
   allItems?: SlotItem[];
   /** Handler to drop/add photos into folder if activeSlot is a folder */
   onDropPhotos?: (folderId: string, urls: string[], sourceIds?: string[]) => void;
+  /** Pages being planned (photos, no grid box), which an empty draft can be merged with */
+  plannedPages?: PlannedPage[];
   /** Handler when stories in a folder are reordered or removed */
   updateItems?: React.Dispatch<React.SetStateAction<SlotItem[]>>;
 }
@@ -76,6 +78,7 @@ export function EditorPanel({
   allItems = [],
   onDropPhotos,
   updateItems,
+  plannedPages = [],
 }: EditorPanelProps) {
   const [activeTab, setActiveTab] = useState<"details" | "appearance">(
     "details",
@@ -400,22 +403,14 @@ export function EditorPanel({
         </div>
 
         {/* An empty draft on the phone's grid: a planned post can take its place (with its cover) */}
-        {!pageOnly && !activeSlot.folderId && !effectiveUrls.length && updateItems && !isFolder && (
+        {!activeSlot.folderId && !effectiveUrls.length && updateItems && !isFolder && !virtualPage && (
           <MergeWithPost
             draft={activeSlot}
             allItems={allItems}
-            onMerge={(postId) => {
-              updateItems((curr) => {
-                const post = curr.find((i) => i.id === postId);
-                const rest = curr.filter((i) => i.id !== postId);
-                const at = rest.findIndex((i) => i.id === activeSlot.id);
-                if (!post || at < 0) return curr;
-                const next = [...rest];
-                next[at] = post; // the post goes where the draft was; the draft is gone
-                return next;
-              });
-              onClose?.();
-            }}
+            plannedPages={plannedPages}
+            // A grid post takes the draft's place straight away; a planned page becomes a Post first
+            onMerge={(postId) => window.dispatchEvent(new CustomEvent(FEED_MERGE_EVENT, { detail: { draftId: activeSlot.id, postId } }))}
+            onMergePage={(pageId) => window.dispatchEvent(new CustomEvent(PLANNER_MERGE_EVENT, { detail: { draftId: activeSlot.id, pageId } }))}
           />
         )}
 

@@ -3,16 +3,30 @@
 import { useState } from "react";
 import { Combine, Search } from "lucide-react";
 import type { SlotItem } from "@/types";
+import type { PlannedPage } from "@/lib/planner/types";
 import { LocalMediaImage, LocalMediaVideo } from "@/components/grid/LocalMedia";
 
 const POST_TYPES = ["Post", "Reel", "Carousel"];
 const isVideo = (url: string) => url.includes("-video-") || url.startsWith("data:video");
 
 /**
- * For an empty draft on the phone's grid: pick a post that's already planned (has photos) and it moves into the
- * draft's place, cover and all; the draft goes away.
+ * For an empty draft on the phone's grid: pick a post (on the grid, or a page being planned with photos) and it moves
+ * into the draft's place, cover and all; the draft goes away.
  */
-export function MergeWithPost({ draft, allItems, onMerge }: { draft: SlotItem; allItems: SlotItem[]; onMerge: (postId: string) => void }) {
+export function MergeWithPost({
+  draft,
+  allItems,
+  plannedPages = [],
+  onMerge,
+  onMergePage,
+}: {
+  draft: SlotItem;
+  allItems: SlotItem[];
+  plannedPages?: PlannedPage[];
+  onMerge: (postId: string) => void;
+  onMergePage?: (pageId: string) => void;
+}) {
+  const [merging, setMerging] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [find, setFind] = useState("");
   const q = find.trim().toLowerCase();
@@ -25,6 +39,7 @@ export function MergeWithPost({ draft, allItems, onMerge }: { draft: SlotItem; a
       (i.urls?.length ?? 0) > 0 &&
       (!q || (i.text ?? "").toLowerCase().includes(q) || (i.caption ?? "").toLowerCase().includes(q)),
   );
+  const pages = plannedPages.filter((p) => !q || p.title.toLowerCase().includes(q));
 
   if (!open) {
     return (
@@ -57,33 +72,69 @@ export function MergeWithPost({ draft, allItems, onMerge }: { draft: SlotItem; a
           className="flex-1 min-w-0 bg-transparent outline-none text-base sm:text-xs"
         />
       </label>
-      {posts.length ? (
-        <div className="grid grid-cols-3 gap-1 max-h-64 overflow-y-auto">
-          {posts.map((p) => {
-            const cover = p.coverUrl || p.urls[p.currentUrlIndex || 0] || p.urls[0];
-            return (
-              <button
-                key={p.id}
-                onClick={() => onMerge(p.id)}
-                title={p.text ? `Put “${p.text}” here` : "Put this post here"}
-                className="relative aspect-[4/5] rounded-md overflow-hidden bg-slate-100 cursor-pointer ring-offset-1 hover:ring-2 hover:ring-slate-900"
-              >
-                {isVideo(cover) && !p.coverUrl ? (
-                  <LocalMediaVideo src={cover} className="w-full h-full object-cover" muted playsInline />
-                ) : (
-                  <LocalMediaImage src={cover} alt="" className="w-full h-full object-cover" />
-                )}
-                {p.text && (
-                  <span className="absolute inset-x-0 bottom-0 px-1 py-0.5 bg-black/45 text-white text-[10px] font-semibold truncate">{p.text}</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+      {merging ? (
+        <p className="text-[11px] text-slate-600 py-3 text-center">Putting “{merging}” on the grid…</p>
       ) : (
-        <p className="text-[11px] text-slate-400 py-2 text-center">{q ? "No posts match." : "No posts with photos on the grid yet."}</p>
+        <div className="flex flex-col gap-2 max-h-72 overflow-y-auto">
+          {pages.length > 0 && onMergePage && (
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Planned pages</span>
+              <div className="grid grid-cols-3 gap-1">
+                {pages.map((p) => (
+                  <Tile
+                    key={p.id}
+                    cover={p.urls[0]}
+                    label={p.title}
+                    onClick={() => {
+                      setMerging(p.title);
+                      onMergePage(p.id);
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+          {posts.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">On the grid</span>
+              <div className="grid grid-cols-3 gap-1">
+                {posts.map((p) => (
+                  <Tile
+                    key={p.id}
+                    cover={p.coverUrl || p.urls[p.currentUrlIndex || 0] || p.urls[0]}
+                    still={!!p.coverUrl}
+                    label={p.text}
+                    hidden={p.isHiddenFromGrid}
+                    onClick={() => onMerge(p.id)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+          {!posts.length && !pages.length && (
+            <p className="text-[11px] text-slate-400 py-2 text-center">{q ? "Nothing matches." : "No posts with photos yet."}</p>
+          )}
+        </div>
       )}
-      <p className="text-[10px] text-slate-400">The post moves into this spot, with its cover, and the draft goes away.</p>
+      <p className="text-[10px] text-slate-400">The post moves into this spot with its cover, and the draft goes away. A planned page becomes a Post; a hidden post comes back on the grid.</p>
     </div>
+  );
+}
+
+function Tile({ cover, label, hidden, still, onClick }: { cover: string; label?: string; hidden?: boolean; still?: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      title={label ? `Put “${label}” here` : "Put this post here"}
+      className="relative aspect-[4/5] rounded-md overflow-hidden bg-slate-100 cursor-pointer ring-offset-1 hover:ring-2 hover:ring-slate-900"
+    >
+      {isVideo(cover) && !still ? (
+        <LocalMediaVideo src={cover} className="w-full h-full object-cover" muted playsInline />
+      ) : (
+        <LocalMediaImage src={cover} alt="" className="w-full h-full object-cover" />
+      )}
+      {hidden && <span className="absolute top-1 left-1 rounded-full bg-white/90 px-1.5 py-px text-[9px] font-semibold text-slate-700">Hidden</span>}
+      {label && <span className="absolute inset-x-0 bottom-0 px-1 py-0.5 bg-black/45 text-white text-[10px] font-semibold truncate">{label}</span>}
+    </button>
   );
 }

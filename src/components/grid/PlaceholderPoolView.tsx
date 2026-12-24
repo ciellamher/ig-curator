@@ -117,7 +117,8 @@ export function PlaceholderPoolView({
   };
 
   return (
-    <div className="w-full flex flex-col bg-white h-full relative overflow-hidden select-none">
+    // A post dragged here from the phone moves back to Drafts
+    <div data-photo-target="draft-pool" className="w-full flex flex-col bg-white h-full relative overflow-hidden select-none">
       {/* Minimal Action Header */}
       <div className="px-4 py-2 border-b border-soft-100 bg-white/95 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between">
         <span className="text-xs font-bold text-foreground/50 uppercase tracking-wider">

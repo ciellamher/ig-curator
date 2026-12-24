@@ -6,7 +6,7 @@ import { useSession } from "next-auth/react"
 import Link from "next/link"
 import { AlertTriangle, Plus, Search, Sparkles, X } from "lucide-react"
 import { ConfirmModal, useConfirmModal } from "@/components/ui/ConfirmModal"
-import { FACEBOOK_CAPTION_EVENT, FEED_SELECT_EVENT, PLANNER_FOCUS_EVENT, PLANNER_OPEN_EVENT, PLANNER_SLOTS_EVENT, PLANNER_FACEBOOK_EVENT, PLANNER_POSTED_FOLDERS_EVENT, type FacebookPage, type ContentDTO, type QuickLinkDTO } from "@/lib/planner/types"
+import { FACEBOOK_CAPTION_EVENT, FEED_MERGE_EVENT, PLANNER_MERGE_EVENT, PLANNER_PLANNED_EVENT, type FeedMerge, type PlannedPage, FEED_SELECT_EVENT, PLANNER_FOCUS_EVENT, PLANNER_OPEN_EVENT, PLANNER_SLOTS_EVENT, PLANNER_FACEBOOK_EVENT, PLANNER_POSTED_FOLDERS_EVENT, type FacebookPage, type ContentDTO, type QuickLinkDTO } from "@/lib/planner/types"
 import { UNDO_SECONDS, usePlanner } from "./usePlanner"
 import { ContentCalendar } from "./ContentCalendar"
 import { ContentTable } from "./ContentTable"
@@ -17,6 +17,13 @@ import { ItemDrawer } from "./ItemDrawer"
 import { UndoDeleteBar } from "./UndoDeleteBar"
 import { CalendarConnect } from "./CalendarConnect"
 import type { DateField } from "@/lib/planner/dates"
+
+/** A page's box on the phone's grid (post, carousel or reel), if it has one */
+function gridSlotOf(page: ContentDTO | undefined): string | null {
+  if (!page) return null
+  if (page.slotId && page.contentType && page.contentType !== "StoryFolder") return page.slotId
+  return page.extraSlots?.Post ?? page.extraSlots?.Carousel ?? page.extraSlots?.Reel ?? null
+}
 
 export function PlannerClient() {
   const { status } = useSession()
@@ -73,6 +80,35 @@ export function PlannerClient() {
     window.addEventListener(FEED_SELECT_EVENT, onSelect)
     return () => window.removeEventListener(FEED_SELECT_EVENT, onSelect)
   }, [allPlanner.items])
+  // A planned page merged into a draft on the grid: it becomes a Post, and once its box is on the grid that box takes
+  // the draft's place
+  const itemsRef = useRef(allPlanner.items)
+  itemsRef.current = allPlanner.items
+  useEffect(() => {
+    const onMerge = async (e: Event) => {
+      const { pageId, draftId } = (e as CustomEvent<{ pageId: string; draftId: string }>).detail
+      const page = itemsRef.current.find((i) => i.id === pageId)
+      if (!page) return
+      if (!gridSlotOf(page)) {
+        await updateRef.current(pageId, {
+          categories: page.categories.includes("Post") || page.categories.includes("Reels") ? page.categories : [...page.categories, "Post"],
+          hiddenFromFeed: false,
+        })
+      }
+      // Its box is made in the background: wait for it (up to ~8s)
+      for (let n = 0; n < 50; n++) {
+        const slot = gridSlotOf(itemsRef.current.find((i) => i.id === pageId))
+        if (slot) {
+          const detail: FeedMerge = { draftId, postId: slot }
+          window.dispatchEvent(new CustomEvent(FEED_MERGE_EVENT, { detail }))
+          return
+        }
+        await new Promise((r) => setTimeout(r, 160))
+      }
+    }
+    window.addEventListener(PLANNER_MERGE_EVENT, onMerge)
+    return () => window.removeEventListener(PLANNER_MERGE_EVENT, onMerge)
+  }, [])
   // A caption edited on the phone's Facebook view is saved on its page
   const updateRef = useRef(allPlanner.update)
   updateRef.current = allPlanner.update
@@ -103,6 +139,12 @@ export function PlannerClient() {
       .sort((a, b) => (b.post ?? "").localeCompare(a.post ?? ""))
     ;(window as Window & { __plannerFacebook?: FacebookPage[] }).__plannerFacebook = facebook
     window.dispatchEvent(new CustomEvent(PLANNER_FACEBOOK_EVENT, { detail: facebook }))
+    // Posts being planned: pages with photos and no box on the grid yet (not done, not batches)
+    const planned: PlannedPage[] = allPlanner.items
+      .filter((i) => i.media.length > 0 && !gridSlotOf(i) && i.status !== "Posted" && i.status !== "Worn" && !allPlanner.items.some((c) => c.parentId === i.id))
+      .map((i) => ({ id: i.id, title: i.title, urls: i.media.map((m) => m.url) }))
+    ;(window as Window & { __plannerPlanned?: PlannedPage[] }).__plannerPlanned = planned
+    window.dispatchEvent(new CustomEvent(PLANNER_PLANNED_EVENT, { detail: planned }))
   }, [allPlanner.items])
   const dangerCount = planner.alerts.filter((a) => a.alert.severity === "danger").length
 

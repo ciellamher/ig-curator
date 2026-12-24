@@ -169,6 +169,16 @@ export type FacebookPage = { id: string; title: string; status: string; post: st
 /** Fired by the phone's Facebook view when a post's caption is edited there; detail: { id, caption }. */
 export const FACEBOOK_CAPTION_EVENT = "facebook:caption"
 
+/** Fired by the planner with pages that have photos but no grid box yet (posts being planned), for merging drafts */
+export const PLANNER_PLANNED_EVENT = "planner:planned"
+export type PlannedPage = { id: string; title: string; urls: string[] }
+
+/** Fired by a draft's editor to merge a planned page into it: the page becomes a Post and takes the draft's place */
+export const PLANNER_MERGE_EVENT = "planner:merge"
+/** Fired to put a grid box where a draft is (the draft goes away); detail: { draftId, postId } */
+export const FEED_MERGE_EVENT = "feed:merge"
+export type FeedMerge = { draftId: string; postId: string }
+
 /** Fired by the planner with the story folders of Posted pages: they leave the Stories tab (kept, not deleted). */
 export const PLANNER_POSTED_FOLDERS_EVENT = "planner:posted-folders"
 

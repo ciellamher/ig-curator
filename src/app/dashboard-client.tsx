@@ -58,6 +58,10 @@ import {
   PAGE_EDITOR_EVENT,
   PLANNER_SLOTS_EVENT,
   PLANNER_FACEBOOK_EVENT,
+  PLANNER_PLANNED_EVENT,
+  FEED_MERGE_EVENT,
+  type PlannedPage,
+  type FeedMerge,
   PLANNER_POSTED_FOLDERS_EVENT,
   type FacebookPage,
   FEED_REMOVE_PHOTOS_EVENT,
@@ -187,6 +191,45 @@ export function DashboardClient() {
     window.addEventListener(PLANNER_POSTED_FOLDERS_EVENT, onPosted);
     return () => window.removeEventListener(PLANNER_POSTED_FOLDERS_EVENT, onPosted);
   }, []);
+  // Pages with photos but no grid box yet: they can be merged into a draft on the grid
+  const [plannedPages, setPlannedPages] = useState<PlannedPage[]>([]);
+  useEffect(() => {
+    const initial = (window as Window & { __plannerPlanned?: PlannedPage[] }).__plannerPlanned;
+    if (initial) setPlannedPages(initial);
+    const onPlanned = (e: Event) => setPlannedPages((e as CustomEvent<PlannedPage[]>).detail);
+    window.addEventListener(PLANNER_PLANNED_EVENT, onPlanned);
+    return () => window.removeEventListener(PLANNER_PLANNED_EVENT, onPlanned);
+  }, []);
+  // A post put where a draft is on the grid (cover and all); the draft goes away and the post's page opens
+  useEffect(() => {
+    const onMerge = (e: Event) => {
+      const { draftId, postId } = (e as CustomEvent<FeedMerge>).detail;
+      let tries = 0;
+      const attempt = () => {
+        const curr = itemsRef.current;
+        // A planned page's new box may not be in the feed yet: try again shortly
+        if (!curr.some((i) => i.id === postId) || !curr.some((i) => i.id === draftId)) {
+          if (tries++ < 30) setTimeout(attempt, 200);
+          return;
+        }
+        setLinked((list) => {
+          const post = list.find((i) => i.id === postId);
+          const rest = list.filter((i) => i.id !== postId);
+          const at = rest.findIndex((i) => i.id === draftId);
+          if (!post || at < 0) return list;
+          const next = [...rest];
+          next[at] = { ...post, folderId: undefined, isHiddenFromGrid: false };
+          return next;
+        });
+        setActiveSlotId(null);
+        setTimeout(() => window.dispatchEvent(new CustomEvent(FEED_SELECT_EVENT, { detail: postId })), 50);
+      };
+      attempt();
+    };
+    window.addEventListener(FEED_MERGE_EVENT, onMerge);
+    return () => window.removeEventListener(FEED_MERGE_EVENT, onMerge);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Pages with the Facebook category, for the Facebook tab
   const [facebookPages, setFacebookPages] = useState<FacebookPage[]>([]);
   useEffect(() => {
@@ -1225,8 +1268,26 @@ export function DashboardClient() {
    * A grid post or reel dragged onto a board or a story folder: its photos go there. The post itself stays, since it's
    * a page in the planner (removing it would delete that page).
    */
-  const dropBoxOutside = (boxId: string, targetId: string) => {
+  const dropBoxOutside = async (boxId: string, targetId: string) => {
     const box = items.find((i) => i.id === boxId);
+    // Onto Drafts (the tab or its boxes): the box moves back there
+    if (targetId === "draft-pool" || items.find((i) => i.id === targetId)?.folderId === "draft-pool") {
+      if (!box) return;
+      if (pageSlotIds.has(boxId) && box.urls?.some(Boolean)) {
+        const ok = await confirm({
+          title: "Move to Drafts?",
+          message: `“${box.text || "This post"}” has a planner page. Moving it to Drafts takes it off the planner too (its photos stay on the draft).`,
+          confirmLabel: "Move to Drafts",
+        });
+        if (!ok) return;
+      }
+      updateItems((curr) => {
+        const moved = curr.find((i) => i.id === boxId);
+        return moved ? [{ ...moved, folderId: "draft-pool" }, ...curr.filter((i) => i.id !== boxId)] : curr;
+      });
+      if (activeSlotId === boxId) setActiveSlotId(null);
+      return;
+    }
     const urls = box?.urls?.filter(Boolean) ?? [];
     let target = items.find((i) => i.id === targetId);
     // Let go over a pin or a story: it's the board or folder they're in
@@ -1657,6 +1718,7 @@ export function DashboardClient() {
                         activeSlot={activeSlot}
                         updateSlot={updateItem}
                         allItems={items}
+                        plannedPages={plannedPages}
                         onDropPhotos={dropPhotosInFolder}
                         updateItems={updateItems}
                         onClose={() => setActiveSlotId(null)}
@@ -1688,6 +1750,7 @@ export function DashboardClient() {
                         activeSlot={slot}
                         updateSlot={updateItem}
                         allItems={items}
+                        plannedPages={plannedPages}
                         onDropPhotos={dropPhotosInFolder}
                         updateItems={updateItems}
                         onClose={() => {}}
@@ -1733,6 +1796,8 @@ export function DashboardClient() {
               {LIBRARY_TABS.map(([id, label]) => [id, label, id === "drafts" ? draftCount : boardsIn(id).length] as const).map(([id, label, count]) => (
                 <button
                   key={id}
+                  // A post from the phone dropped on the Drafts tab goes back to Drafts
+                  data-photo-target={id === "drafts" ? "draft-pool" : undefined}
                   onClick={() => {
                     if (id !== libraryTab) setActiveInspoFolderId(null);
                     setLibraryTab(id);
