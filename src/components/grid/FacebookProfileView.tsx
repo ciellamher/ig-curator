@@ -25,7 +25,7 @@ function facebookFrom(saved: SavedProfile): FacebookProfile {
   const fb = saved.facebook ?? {};
   return {
     // Until it has its own, the Facebook profile starts from the Instagram one
-    name: fb.name || saved.bio?.split("\n")[0]?.trim() || saved.username || "Your Name",
+    name: fb.name || saved.username || "Your Name",
     friends: fb.friends ?? "1.2K",
     bio: fb.bio ?? "",
     coverUrl: fb.coverUrl ?? "",
