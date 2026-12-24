@@ -1763,7 +1763,8 @@ export function DashboardClient() {
               </button>
             </div>
             {libraryOpen && (
-              <div className="max-h-[70vh] overflow-y-auto">
+              // As tall as the window allows (less the tabs above), so a board shows many more photos at once
+              <div className="max-h-[calc(100dvh-7rem)] min-h-[min(36rem,calc(100dvh-7rem))] overflow-y-auto">
                 {libraryTab !== "drafts" ? (
                       activeInspoFolderId && items.find((i) => i.id === activeInspoFolderId) ? (
                         <InspoFolderView
