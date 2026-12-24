@@ -1,5 +1,6 @@
 "use client";
 
+import { holdScroll } from "@/lib/holdScroll";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useSession } from "next-auth/react";
 import { createPortal } from "react-dom";
@@ -1416,9 +1417,9 @@ export function DashboardClient() {
                           key={value}
                           role="tab"
                           aria-selected={platform === value}
-                          onClick={() => {
+                          onClick={(e) => {
+                            holdScroll(e.currentTarget);
                             setPlatform(value);
-                            document.getElementById("main-scroll-container")?.scrollTo({ top: 0 });
                           }}
                           className={`px-3 h-7 rounded-full text-[11px] font-semibold cursor-pointer transition-all ${
                             platform === value ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-900"
@@ -1510,7 +1511,10 @@ export function DashboardClient() {
                         return (
                           <button
                             key={value}
-                            onClick={() => setGridFilter(value)}
+                            onClick={(e) => {
+                              holdScroll(e.currentTarget);
+                              setGridFilter(value);
+                            }}
                             aria-pressed={isActive}
                             className={`flex-1 min-w-fit flex items-center justify-center gap-1.5 px-2.5 @md:px-3 h-8 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                               isActive
@@ -1798,7 +1802,8 @@ export function DashboardClient() {
                   key={id}
                   // A post from the phone dropped on the Drafts tab goes back to Drafts
                   data-photo-target={id === "drafts" ? "draft-pool" : undefined}
-                  onClick={() => {
+                  onClick={(e) => {
+                    holdScroll(e.currentTarget);
                     if (id !== libraryTab) setActiveInspoFolderId(null);
                     setLibraryTab(id);
                     setLibraryOpen(true);

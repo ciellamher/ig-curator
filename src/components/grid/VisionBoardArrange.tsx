@@ -1,5 +1,6 @@
 "use client";
 
+import { holdScroll } from "@/lib/holdScroll"
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -335,7 +336,10 @@ export function VisionBoardArrange({ urls, boardId, title, countLabel, onClose }
                 key={value}
                 role="tab"
                 aria-selected={view === value}
-                onClick={() => setView(value)}
+                onClick={(e) => {
+                  holdScroll(e.currentTarget)
+                  setView(value)
+                }}
                 className={`px-3.5 h-7 rounded-full text-xs font-semibold cursor-pointer transition-all ${view === value ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-900"}`}
               >
                 {label}

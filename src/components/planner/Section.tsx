@@ -1,5 +1,7 @@
 "use client"
 
+import { holdScroll } from "@/lib/holdScroll"
+
 export function Section({
   title,
   subtitle,
@@ -43,7 +45,10 @@ export function Tabs<T extends string>({
           key={t.id}
           role="tab"
           aria-selected={value === t.id}
-          onClick={() => onChange(t.id)}
+          onClick={(e) => {
+            holdScroll(e.currentTarget)
+            onChange(t.id)
+          }}
           className={`shrink-0 flex items-center gap-1.5 px-2.5 pb-2 pt-1 text-sm border-b-2 -mb-px transition-colors cursor-pointer ${
             value === t.id ? "border-zinc-900 text-zinc-900 font-medium" : "border-transparent text-zinc-500 hover:text-zinc-800"
           }`}

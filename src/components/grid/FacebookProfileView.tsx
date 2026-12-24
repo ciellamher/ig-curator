@@ -1,5 +1,6 @@
 "use client";
 
+import { holdScroll } from "@/lib/holdScroll"
 import { useEffect, useState } from "react";
 import { Camera, Check, Clapperboard, Edit3, Play, User } from "lucide-react";
 import type { FacebookPage } from "@/lib/planner/types";
@@ -186,7 +187,10 @@ export function FacebookProfileView({ pages, onOpen, signedIn }: { pages: Facebo
         ).map(([value, label]) => (
           <button
             key={value}
-            onClick={() => setTab(value)}
+            onClick={(e) => {
+              holdScroll(e.currentTarget)
+              setTab(value)
+            }}
             aria-pressed={tab === value}
             className={`flex-1 h-8 rounded-full text-xs font-semibold cursor-pointer transition-all ${
               tab === value ? "bg-zinc-900 text-white shadow-sm" : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100"
