@@ -1089,8 +1089,11 @@ export function DashboardClient() {
   const handleTransferToMainGrid = (selectedSlotIds: string[]) => {
     updateItems((current) => {
       const selectedSet = new Set(selectedSlotIds);
+      // In the order given (e.g. the order random drafts were picked)
+      const order = new Map(selectedSlotIds.map((id, i) => [id, i]));
       const transferredItems = current
         .filter((item) => selectedSet.has(item.id))
+        .sort((a, b) => order.get(a.id)! - order.get(b.id)!)
         .map((item) => ({ ...item, folderId: undefined }));
 
       const remainingItems = current.filter(

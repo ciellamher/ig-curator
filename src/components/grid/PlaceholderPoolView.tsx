@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { SlotItem } from "@/types";
 import { LocalMediaImage, LocalMediaVideo } from "./LocalMedia";
-import { randomDraftRow } from "@/lib/feedDraftsData";
+import { pickRandomDrafts } from "@/lib/feedDraftsData";
 import {
   Plus,
   CheckSquare,
@@ -13,6 +13,7 @@ import {
   Video,
   GalleryHorizontal,
   Trash2,
+  Shuffle,
 } from "lucide-react";
 
 interface PlaceholderPoolViewProps {
@@ -60,11 +61,27 @@ export function PlaceholderPoolView({
     }
   };
 
-  // A random row of 3 (weighted by how each label is used on the Posts grid), added at the top
   const handleAddPlaceholder = () => {
-    const row = randomDraftRow(gridPosts);
-    updateItems((prev) => [...row, ...prev]);
-    setToastMessage(`Added a row: ${row.map((b) => b.text).join(" · ")}`);
+    const newPlaceholder: SlotItem = {
+      id: `slot-draft-${Math.floor(Math.random() * 1000000000)}`,
+      type: "placeholder",
+      urls: [],
+      currentUrlIndex: 0,
+      hexColor: "#E4E4E7",
+      text: "",
+      contentType: "Post",
+      folderId: "draft-pool",
+    };
+    updateItems((prev) => [newPlaceholder, ...prev]);
+  };
+
+  // Picks 3 of the drafts at random (labels used more on the Posts grid come up more) and puts them on the grid's top row
+  const handleAddRandom = () => {
+    const picked = pickRandomDrafts(placeholders, gridPosts, 3);
+    if (!picked.length) return;
+    onTransferToMainGrid(picked.map((p) => p.id));
+    setSelectedIds((prev) => prev.filter((id) => !picked.some((p) => p.id === id)));
+    setToastMessage(`Added to the grid's top row: ${picked.map((p) => p.text || "Draft").join(" · ")}`);
     setTimeout(() => setToastMessage(null), 3000);
   };
 
@@ -157,10 +174,21 @@ export function PlaceholderPoolView({
             </>
           )}
 
+          {placeholders.length > 0 && (
+            <button
+              onClick={handleAddRandom}
+              className="flex items-center gap-1.5 px-3 h-8 bg-slate-900 text-white hover:bg-black rounded-full text-xs font-semibold transition-all cursor-pointer active:scale-95 shrink-0"
+              title="Pick 3 drafts at random and put them on the grid's top row"
+            >
+              <Shuffle size={14} strokeWidth={2.5} />
+              Add 3 random
+            </button>
+          )}
+
           <button
             onClick={handleAddPlaceholder}
-            className="flex items-center justify-center w-8 h-8 bg-slate-900 text-white hover:bg-black rounded-full transition-all cursor-pointer active:scale-95 shrink-0"
-            title="Add a random row of 3"
+            className="flex items-center justify-center w-8 h-8 bg-slate-200 text-slate-900 hover:bg-slate-300 rounded-full transition-all cursor-pointer active:scale-95 shrink-0"
+            title="Add a draft box"
           >
             <Plus size={16} strokeWidth={2.5} />
           </button>
@@ -192,7 +220,7 @@ export function PlaceholderPoolView({
               className="flex items-center gap-1 px-3.5 py-1.5 bg-slate-900 text-white rounded-full text-xs font-semibold hover:bg-black transition-all cursor-pointer"
             >
               <Plus size={13} strokeWidth={2.5} />
-              <span>Add a row of 3</span>
+              <span>Add First Draft Box</span>
             </button>
           </div>
         ) : (

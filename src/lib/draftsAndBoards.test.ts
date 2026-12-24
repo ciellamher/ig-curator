@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest"
-import { draftLabelWeights, randomDraftRow } from "./feedDraftsData"
+import { draftLabelWeights, pickRandomDrafts } from "./feedDraftsData"
 import { newestFirst, stampAdded } from "./addedAt"
 
-describe("Random draft row", () => {
-  it("adds 3 random boxes, every label possible", () => {
-    const seen = new Set<string>()
-    for (let n = 0; n < 500; n++) {
-      const row = randomDraftRow([])
-      expect(row).toHaveLength(3)
-      row.forEach((b) => seen.add(b.text))
+describe("Add 3 random drafts", () => {
+  const drafts = Array.from({ length: 20 }, (_, i) => ({ id: `d${i}`, text: ["Filler", "Full-Body", "Half-Body", "Selfie"][i % 4] }))
+  it("picks 3 different drafts", () => {
+    for (let n = 0; n < 200; n++) {
+      const picked = pickRandomDrafts(drafts, [])
+      expect(picked).toHaveLength(3)
+      expect(new Set(picked.map((p) => p.id)).size).toBe(3)
     }
-    expect([...seen].sort()).toEqual(["Filler", "Full-Body", "Half-Body", "Selfie"])
+    expect(pickRandomDrafts(drafts.slice(0, 2), [])).toHaveLength(2)
   })
   it("leans toward the labels used most on the Posts grid", () => {
     const before = draftLabelWeights([])

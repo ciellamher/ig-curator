@@ -727,30 +727,28 @@ export function draftLabelWeights(grid: Pick<SlotItem, "text">[]): Record<DraftL
   return w;
 }
 
-function pick<T extends string>(weights: Record<T, number>, rand: () => number): T {
-  const entries = Object.entries(weights) as [T, number][];
-  let r = rand() * entries.reduce((s, [, n]) => s + n, 0);
-  for (const [label, n] of entries) if ((r -= n) < 0) return label;
-  return entries[entries.length - 1][0];
-}
-
-/** A row of 3 random draft boxes (weighted by how each label is used), each in one of that label's colors. */
-export function randomDraftRow(grid: Pick<SlotItem, "text">[], rand: () => number = Math.random): SlotItem[] {
-  const stamp = Date.now();
-  const weights = draftLabelWeights(grid);
-  return [0, 1, 2].map((idx) => {
-    const text = pick(weights, rand);
-    const colors = ALL_FEED_DRAFTS.filter((d) => d.text === text);
-    const hexColor = colors[Math.floor(rand() * colors.length)]?.hexColor ?? "#E4E4E7";
-    return {
-      id: `slot-draft-${stamp}-${idx}-${Math.floor(rand() * 1_000_000)}`,
-      type: "placeholder" as const,
-      urls: [],
-      currentUrlIndex: 0,
-      hexColor,
-      text,
-      contentType: "Post" as const,
-      folderId: "draft-pool",
-    };
-  });
+/**
+ * Picks `n` different drafts at random. Labels used more often on the Posts grid (and in the draft set) are more
+ * likely, but there's no fixed pattern.
+ */
+export function pickRandomDrafts<T extends Pick<SlotItem, "id" | "text">>(
+  drafts: T[],
+  grid: Pick<SlotItem, "text">[],
+  n = 3,
+  rand: () => number = Math.random,
+): T[] {
+  const labelWeights = draftLabelWeights(grid);
+  const weightOf = (d: T) => {
+    const label = DRAFT_LABELS.find((l) => l.toLowerCase() === d.text?.trim().toLowerCase());
+    return label ? labelWeights[label] : VARIETY_WEIGHT;
+  };
+  const pool = drafts.map((d) => ({ d, w: weightOf(d) }));
+  const out: T[] = [];
+  while (out.length < n && pool.length) {
+    let r = rand() * pool.reduce((s, p) => s + p.w, 0);
+    let i = pool.findIndex((p) => (r -= p.w) < 0);
+    if (i === -1) i = pool.length - 1;
+    out.push(pool.splice(i, 1)[0].d);
+  }
+  return out;
 }
