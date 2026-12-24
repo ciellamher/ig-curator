@@ -8,7 +8,7 @@ import { itemTimeline, orderBatches, orderFor, orderStage, orderTimeline } from 
 import { addDaysISO, formatDate, formatSchedule, moveSchedule, scheduleCovers, todayISO, weekday, type DateField, type Schedule } from "@/lib/planner/dates"
 import { POST_KIND_LABEL, hasSeparatePostTimes, postSchedules, postTimeFor, withPostTime, type PostKind } from "@/lib/planner/postTimes"
 import { GROUP_DOT, STATUS_OPTIONS, STATUS_STYLES, statusGroup } from "@/lib/planner/options"
-import { matchesSearch, toEditView, toPostView, toShootView } from "@/lib/planner/views"
+import { isShot, matchesSearch, toEditView, toPostView, toShootView } from "@/lib/planner/views"
 import type { ContentDTO } from "@/lib/planner/types"
 import { Badge, CategoryBadges } from "./Fields"
 import { Section, Tabs } from "./Section"
@@ -85,8 +85,8 @@ export function ContentCalendar({
   }, [cursor, isWeek])
 
   const visible = useMemo(() => {
-    // Edited pages are done with editing: they leave the Edit calendar
-    return items.filter((i) => i[field].start && !(field === "edit" && i.edited) && matchesSearch(i, query) && (statusFilter === "All" || i.status === statusFilter))
+    // Edited pages are done with editing: they leave the Edit calendar; shoots whose day has passed leave the Shoot calendar
+    return items.filter((i) => i[field].start && !(field === "edit" && i.edited) && !(field === "shoot" && isShot(i)) && matchesSearch(i, query) && (statusFilter === "All" || i.status === statusFilter))
   }, [items, query, statusFilter, field])
 
   // Everything in the matching database tab that has no date for this calendar yet
