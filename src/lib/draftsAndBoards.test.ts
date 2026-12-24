@@ -1,22 +1,22 @@
 import { describe, expect, it } from "vitest"
-import { draftRowWeights, randomDraftRow, USUAL_ROW } from "./feedDraftsData"
+import { draftLabelWeights, randomDraftRow } from "./feedDraftsData"
 import { newestFirst, stampAdded } from "./addedAt"
 
 describe("Random draft row", () => {
-  it("adds 3 boxes, mostly Filler · Full-Body · Filler", () => {
-    const counts = [new Map<string, number>(), new Map<string, number>(), new Map<string, number>()]
-    for (let n = 0; n < 2000; n++) {
+  it("adds 3 random boxes, every label possible", () => {
+    const seen = new Set<string>()
+    for (let n = 0; n < 500; n++) {
       const row = randomDraftRow([])
       expect(row).toHaveLength(3)
-      row.forEach((b, i) => counts[i].set(b.text, (counts[i].get(b.text) ?? 0) + 1))
+      row.forEach((b) => seen.add(b.text))
     }
-    counts.forEach((c, i) => expect((c.get(USUAL_ROW[i]) ?? 0) / 2000).toBeGreaterThan(0.65))
+    expect([...seen].sort()).toEqual(["Filler", "Full-Body", "Half-Body", "Selfie"])
   })
-  it("leans toward how the Posts grid is laid out", () => {
-    const grid = Array.from({ length: 30 }, (_, i) => ({ text: i % 3 === 1 ? "Half-Body" : "Filler" }))
-    const w = draftRowWeights(grid)
-    expect(w[1]["Half-Body"]).toBeGreaterThan(w[1]["Selfie"])
-    expect(w[0].Filler).toBeGreaterThan(w[0]["Full-Body"])
+  it("leans toward the labels used most on the Posts grid", () => {
+    const before = draftLabelWeights([])
+    const after = draftLabelWeights(Array.from({ length: 40 }, () => ({ text: "Selfie" })))
+    expect(after.Selfie - before.Selfie).toBe(40)
+    expect(after.Filler).toBe(before.Filler)
   })
 })
 

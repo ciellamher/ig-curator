@@ -60,7 +60,7 @@ export function PlaceholderPoolView({
     }
   };
 
-  // A random row of 3, mostly Filler · Full-Body · Filler (like the Posts grid), added at the top
+  // A random row of 3 (weighted by how each label is used on the Posts grid), added at the top
   const handleAddPlaceholder = () => {
     const row = randomDraftRow(gridPosts);
     updateItems((prev) => [...row, ...prev]);
@@ -160,7 +160,7 @@ export function PlaceholderPoolView({
           <button
             onClick={handleAddPlaceholder}
             className="flex items-center justify-center w-8 h-8 bg-slate-900 text-white hover:bg-black rounded-full transition-all cursor-pointer active:scale-95 shrink-0"
-            title="Add a random row of 3 (mostly Filler · Full-Body · Filler)"
+            title="Add a random row of 3"
           >
             <Plus size={16} strokeWidth={2.5} />
           </button>

@@ -711,28 +711,20 @@ export function createFeedDrafts(): SlotItem[] {
 export type DraftLabel = RawDraftItem["text"];
 export const DRAFT_LABELS: DraftLabel[] = ["Filler", "Full-Body", "Half-Body", "Selfie"];
 
-/** The usual row: a filler each side of a full-body shot. */
-export const USUAL_ROW: DraftLabel[] = ["Filler", "Full-Body", "Filler"];
-
-/** How strongly the usual row counts against what's on the grid (in posts' worth per column). */
-const USUAL_WEIGHT = 12;
-/** Every label always keeps a small chance, so rows aren't all the same. */
-const VARIETY_WEIGHT = 1;
+/** Every label always keeps some chance, so rows stay varied. */
+const VARIETY_WEIGHT = 2;
 
 /**
- * Chances of each label in each of a row's 3 columns: mostly the usual Filler · Full-Body · Filler, nudged by how the
- * Posts grid is actually laid out (its boxes labelled Filler, Full-Body… in each column).
+ * How likely each label is in a new draft box: random, but in proportion to how often each one is used on the Posts
+ * grid and in the draft set (no fixed pattern).
  */
-export function draftRowWeights(grid: Pick<SlotItem, "text">[]): Record<DraftLabel, number>[] {
-  return [0, 1, 2].map((col) => {
-    const w = Object.fromEntries(DRAFT_LABELS.map((l) => [l, VARIETY_WEIGHT])) as Record<DraftLabel, number>;
-    w[USUAL_ROW[col]] += USUAL_WEIGHT;
-    grid.forEach((box, i) => {
-      const label = DRAFT_LABELS.find((l) => l.toLowerCase() === box.text?.trim().toLowerCase());
-      if (label && i % 3 === col) w[label] += 1;
-    });
-    return w;
-  });
+export function draftLabelWeights(grid: Pick<SlotItem, "text">[]): Record<DraftLabel, number> {
+  const w = Object.fromEntries(DRAFT_LABELS.map((l) => [l, VARIETY_WEIGHT])) as Record<DraftLabel, number>;
+  for (const box of [...ALL_FEED_DRAFTS, ...grid]) {
+    const label = DRAFT_LABELS.find((l) => l.toLowerCase() === box.text?.trim().toLowerCase());
+    if (label) w[label] += 1;
+  }
+  return w;
 }
 
 function pick<T extends string>(weights: Record<T, number>, rand: () => number): T {
@@ -742,10 +734,11 @@ function pick<T extends string>(weights: Record<T, number>, rand: () => number):
   return entries[entries.length - 1][0];
 }
 
-/** A row of 3 draft boxes picked at random, mostly Filler · Full-Body · Filler, each in one of that label's colors. */
+/** A row of 3 random draft boxes (weighted by how each label is used), each in one of that label's colors. */
 export function randomDraftRow(grid: Pick<SlotItem, "text">[], rand: () => number = Math.random): SlotItem[] {
   const stamp = Date.now();
-  return draftRowWeights(grid).map((weights, idx) => {
+  const weights = draftLabelWeights(grid);
+  return [0, 1, 2].map((idx) => {
     const text = pick(weights, rand);
     const colors = ALL_FEED_DRAFTS.filter((d) => d.text === text);
     const hexColor = colors[Math.floor(rand() * colors.length)]?.hexColor ?? "#E4E4E7";
