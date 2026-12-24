@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { SlotItem } from "@/types";
 import { LocalMediaImage, LocalMediaVideo } from "./LocalMedia";
+import { randomDraftRow } from "@/lib/feedDraftsData";
 import {
   Plus,
   CheckSquare,
@@ -26,18 +27,9 @@ interface PlaceholderPoolViewProps {
   isSearchActive?: boolean;
   searchResults?: string[];
   focusedMatchId?: string | null;
+  /** The Posts grid in order, so new rows lean toward how posts are laid out */
+  gridPosts?: SlotItem[];
 }
-
-const PASTEL_COLORS = [
-  "#E4E4E7",
-  "#F4F4F5",
-  "#D4D4D8",
-  "#EDEDEE",
-  "#FAFAFA",
-  "#C9C9CE",
-  "#E9E9EB",
-  "#A1A1AA",
-];
 
 export function PlaceholderPoolView({
   placeholders,
@@ -49,6 +41,7 @@ export function PlaceholderPoolView({
   isSearchActive,
   searchResults = [],
   focusedMatchId,
+  gridPosts = [],
 }: PlaceholderPoolViewProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -67,20 +60,12 @@ export function PlaceholderPoolView({
     }
   };
 
+  // A random row of 3, mostly Filler · Full-Body · Filler (like the Posts grid), added at the top
   const handleAddPlaceholder = () => {
-    const randomColor =
-      PASTEL_COLORS[Math.floor(Math.random() * PASTEL_COLORS.length)];
-    const newPlaceholder: SlotItem = {
-      id: `slot-draft-${Math.floor(Math.random() * 1000000000)}`,
-      type: "placeholder",
-      urls: [],
-      currentUrlIndex: 0,
-      hexColor: randomColor,
-      text: "",
-      contentType: "Post",
-      folderId: "draft-pool",
-    };
-    updateItems((prev) => [newPlaceholder, ...prev]);
+    const row = randomDraftRow(gridPosts);
+    updateItems((prev) => [...row, ...prev]);
+    setToastMessage(`Added a row: ${row.map((b) => b.text).join(" · ")}`);
+    setTimeout(() => setToastMessage(null), 3000);
   };
 
   const handleDeleteDraft = (id: string) => {
@@ -175,7 +160,7 @@ export function PlaceholderPoolView({
           <button
             onClick={handleAddPlaceholder}
             className="flex items-center justify-center w-8 h-8 bg-slate-900 text-white hover:bg-black rounded-full transition-all cursor-pointer active:scale-95 shrink-0"
-            title="Add Draft Box"
+            title="Add a random row of 3 (mostly Filler · Full-Body · Filler)"
           >
             <Plus size={16} strokeWidth={2.5} />
           </button>
@@ -207,7 +192,7 @@ export function PlaceholderPoolView({
               className="flex items-center gap-1 px-3.5 py-1.5 bg-slate-900 text-white rounded-full text-xs font-semibold hover:bg-black transition-all cursor-pointer"
             >
               <Plus size={13} strokeWidth={2.5} />
-              <span>Add First Draft Box</span>
+              <span>Add a row of 3</span>
             </button>
           </div>
         ) : (

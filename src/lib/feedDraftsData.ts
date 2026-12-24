@@ -707,3 +707,57 @@ export function createFeedDrafts(): SlotItem[] {
     folderId: "draft-pool",
   }));
 }
+
+export type DraftLabel = RawDraftItem["text"];
+export const DRAFT_LABELS: DraftLabel[] = ["Filler", "Full-Body", "Half-Body", "Selfie"];
+
+/** The usual row: a filler each side of a full-body shot. */
+export const USUAL_ROW: DraftLabel[] = ["Filler", "Full-Body", "Filler"];
+
+/** How strongly the usual row counts against what's on the grid (in posts' worth per column). */
+const USUAL_WEIGHT = 12;
+/** Every label always keeps a small chance, so rows aren't all the same. */
+const VARIETY_WEIGHT = 1;
+
+/**
+ * Chances of each label in each of a row's 3 columns: mostly the usual Filler · Full-Body · Filler, nudged by how the
+ * Posts grid is actually laid out (its boxes labelled Filler, Full-Body… in each column).
+ */
+export function draftRowWeights(grid: Pick<SlotItem, "text">[]): Record<DraftLabel, number>[] {
+  return [0, 1, 2].map((col) => {
+    const w = Object.fromEntries(DRAFT_LABELS.map((l) => [l, VARIETY_WEIGHT])) as Record<DraftLabel, number>;
+    w[USUAL_ROW[col]] += USUAL_WEIGHT;
+    grid.forEach((box, i) => {
+      const label = DRAFT_LABELS.find((l) => l.toLowerCase() === box.text?.trim().toLowerCase());
+      if (label && i % 3 === col) w[label] += 1;
+    });
+    return w;
+  });
+}
+
+function pick<T extends string>(weights: Record<T, number>, rand: () => number): T {
+  const entries = Object.entries(weights) as [T, number][];
+  let r = rand() * entries.reduce((s, [, n]) => s + n, 0);
+  for (const [label, n] of entries) if ((r -= n) < 0) return label;
+  return entries[entries.length - 1][0];
+}
+
+/** A row of 3 draft boxes picked at random, mostly Filler · Full-Body · Filler, each in one of that label's colors. */
+export function randomDraftRow(grid: Pick<SlotItem, "text">[], rand: () => number = Math.random): SlotItem[] {
+  const stamp = Date.now();
+  return draftRowWeights(grid).map((weights, idx) => {
+    const text = pick(weights, rand);
+    const colors = ALL_FEED_DRAFTS.filter((d) => d.text === text);
+    const hexColor = colors[Math.floor(rand() * colors.length)]?.hexColor ?? "#E4E4E7";
+    return {
+      id: `slot-draft-${stamp}-${idx}-${Math.floor(rand() * 1_000_000)}`,
+      type: "placeholder" as const,
+      urls: [],
+      currentUrlIndex: 0,
+      hexColor,
+      text,
+      contentType: "Post" as const,
+      folderId: "draft-pool",
+    };
+  });
+}

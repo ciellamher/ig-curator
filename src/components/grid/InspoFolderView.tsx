@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useMemo } from "react";
 import { SlotItem } from "@/types";
+import { newestFirst } from "@/lib/addedAt";
 import { draggedItemIds, droppedPhotos, PHOTO_DRAG_TYPE, withoutMoved, droppedFiles } from "@/lib/photoDrag";
 import {
   ChevronLeft,
@@ -135,11 +136,9 @@ export function InspoFolderView({
     .filter((i) => i.contentType === "InspoFolder")
     .sort((a, b) => (a.text || "").localeCompare(b.text || ""));
 
-  const postItems = itemsInFolder.filter(
-    (i) =>
-      i.contentType === "InspoPost" ||
-      !i.contentType ||
-      i.contentType === "Post",
+  // Most recently added first
+  const postItems = newestFirst(
+    itemsInFolder.filter((i) => i.contentType === "InspoPost" || !i.contentType || i.contentType === "Post"),
   );
 
   // Pinterest-style masonry: photos keep their own shape, columns about 140px wide, and each photo goes to the

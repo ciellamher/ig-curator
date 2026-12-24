@@ -10,6 +10,7 @@ import { removeRepeatedPhotos } from "@/lib/feedRepair";
 import { alreadyIn, type PhotoDropMode, withoutMoved } from "@/lib/photoDrag";
 import { mergeLinked, syncLinked } from "@/lib/linkedSlots";
 import { FacebookProfileView } from "@/components/grid/FacebookProfileView";
+import { stampAdded } from "@/lib/addedAt";
 import { getLiveGrid } from "@/app/actions/instagram";
 import { CalendarView } from "@/components/calendar/CalendarView";
 import { ProfileHeader } from "@/components/grid/ProfileHeader";
@@ -987,7 +988,8 @@ export function DashboardClient() {
 
   /** Every change to the boxes goes through here, so a page's linked story folder and post keep the same photos. */
   function setLinked(update: (curr: SlotItem[]) => SlotItem[]) {
-    setItems((curr) => syncLinked(curr, update(curr), linkGroupsRef.current));
+    // Photos put in a board (or moved into one) remember when, so boards show the newest first
+    setItems((curr) => stampAdded(curr, syncLinked(curr, update(curr), linkGroupsRef.current)));
   }
 
   function updateItems(newItemsOrUpdater: SlotItem[] | ((curr: SlotItem[]) => SlotItem[])) {
@@ -1815,6 +1817,9 @@ export function DashboardClient() {
                         activeSlotId={activeSlotId}
                         setActiveSlotId={setActiveSlotId}
                         onTransferToMainGrid={handleTransferToMainGrid}
+                        gridPosts={items.filter(
+                          (i) => !i.folderId && ["Post", "Reel", "Carousel"].includes(i.contentType ?? "Post") && !i.isHiddenFromGrid && !i.isHiddenFromPhone,
+                        )}
                         isSearchActive={searchQuery.trim() !== ""}
                         searchResults={searchMatches}
                       />

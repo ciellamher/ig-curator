@@ -125,3 +125,10 @@ body {
     padding-right: 476px;
   }
 }
+
+/* A board or story folder a phone post is being dragged over */
+[data-drop-hover] {
+  outline: 3px solid #09090b;
+  outline-offset: -3px;
+  border-radius: 1rem;
+}

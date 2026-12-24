@@ -26,6 +26,9 @@ export type SlotItem = {
   /** A video's cover picture (picked frame or uploaded), shown in the grid instead of the playing video */
   coverUrl?: string;
 
+  /** When it was put in its board or folder (ms), so boards show the most recently added first */
+  addedAt?: number;
+
   /** Which collection a board belongs to beside the phone (none = Inspo). */
   library?: "other" | "fits" | "highlights";
 };

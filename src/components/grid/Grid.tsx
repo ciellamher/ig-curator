@@ -1,6 +1,7 @@
 "use client"
 
 import { useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { draggedItemIds, dropModeAt, droppedPhotos, isPhotoDrag, type PhotoDropMode } from "@/lib/photoDrag"
 import {
   DndContext,
@@ -9,7 +10,10 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
-  DragEndEvent,
+  DragOverlay,
+  type DragEndEvent,
+  type DragMoveEvent,
+  type DragStartEvent,
 } from "@dnd-kit/core"
 import {
   arrayMove,
@@ -18,6 +22,7 @@ import {
   rectSortingStrategy,
 } from "@dnd-kit/sortable"
 import { GridItem } from "./GridItem"
+import { LocalMediaImage, LocalMediaVideo } from "./LocalMedia"
 import { SlotItem } from "@/types"
 
 interface GridProps {
@@ -78,25 +83,61 @@ export function Grid({ items, setItems, updateItem, activeSlotId, setActiveSlotI
     })
   )
 
+  // The box being dragged, shown above everything (the phone's frame would cut it off as it leaves the phone)
+  const [draggingId, setDraggingId] = useState<string | null>(null)
+  const dragging = draggingId ? items.find((i) => i.id === draggingId) : undefined
+  // The board or story folder under the pointer, outlined so it's clear where the box will go
+  const hoverRef = useRef<HTMLElement | null>(null)
+  const setHover = (el: HTMLElement | null) => {
+    if (hoverRef.current === el) return
+    if (hoverRef.current) delete hoverRef.current.dataset.dropHover
+    if (el) el.dataset.dropHover = ""
+    hoverRef.current = el
+  }
+
+  /** Where the pointer is, and the board / folder under it when that's off the grid (null: over the grid itself) */
+  const outsideTarget = (event: DragMoveEvent | DragEndEvent): { outside: boolean; el: HTMLElement | null; id: string | null } => {
+    const start = event.activatorEvent
+    const rect = gridRef.current?.getBoundingClientRect()
+    const x = start instanceof PointerEvent || start instanceof MouseEvent ? start.clientX + event.delta.x : NaN
+    const y = start instanceof PointerEvent || start instanceof MouseEvent ? start.clientY + event.delta.y : NaN
+    if (!rect || Number.isNaN(x) || (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)) return { outside: false, el: null, id: null }
+    for (const el of document.elementsFromPoint(x, y)) {
+      const target = (el as HTMLElement).closest<HTMLElement>("[data-photo-target], [data-slot-id]")
+      const id = target?.dataset.photoTarget ?? target?.dataset.slotId
+      if (target && id && id !== event.active.id && !items.some((i) => i.id === id)) {
+        // A pin or story inside an open board: outline the whole board
+        const board = target.dataset.photoTarget ? target : (target.closest<HTMLElement>("[data-photo-target]") ?? target)
+        return { outside: true, el: board, id }
+      }
+    }
+    return { outside: true, el: null, id: null }
+  }
+
+  function handleDragStart(event: DragStartEvent) {
+    setDraggingId(String(event.active.id))
+  }
+
+  function handleDragMove(event: DragMoveEvent) {
+    if (!onDropOutside) return
+    setHover(outsideTarget(event).el)
+  }
+
+  function handleDragCancel() {
+    setDraggingId(null)
+    setHover(null)
+  }
+
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event
+    setDraggingId(null)
+    setHover(null)
 
     // Let go outside the grid (the nearest box always counts as "over", so go by the pointer): over a board or
     // story folder, its photos go there; anywhere else, nothing moves
-    const start = event.activatorEvent
-    const rect = gridRef.current?.getBoundingClientRect()
-    const x = start instanceof PointerEvent ? start.clientX + event.delta.x : NaN
-    const y = start instanceof PointerEvent ? start.clientY + event.delta.y : NaN
-    if (rect && !Number.isNaN(x) && (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom)) {
-      if (!onDropOutside) return
-      for (const el of document.elementsFromPoint(x, y)) {
-        const target = (el as HTMLElement).closest<HTMLElement>("[data-photo-target], [data-slot-id]")
-        const id = target?.dataset.photoTarget ?? target?.dataset.slotId
-        if (id && id !== active.id && !items.some((i) => i.id === id)) {
-          onDropOutside(String(active.id), id)
-          return
-        }
-      }
+    const target = outsideTarget(event)
+    if (target.outside) {
+      if (onDropOutside && target.id) onDropOutside(String(active.id), target.id)
       return
     }
 
@@ -131,6 +172,9 @@ export function Grid({ items, setItems, updateItem, activeSlotId, setActiveSlotI
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
+        onDragStart={handleDragStart}
+        onDragMove={handleDragMove}
+        onDragCancel={handleDragCancel}
         onDragEnd={handleDragEnd}
       >
         <div ref={gridRef} className="grid grid-cols-3 gap-[1px] bg-white">
@@ -163,6 +207,27 @@ export function Grid({ items, setItems, updateItem, activeSlotId, setActiveSlotI
             ))}
           </SortableContext>
         </div>
+        {typeof document !== "undefined" &&
+          createPortal(
+            <DragOverlay dropAnimation={null} zIndex={200}>
+              {dragging ? (
+                <div className="w-28 aspect-[4/5] rounded-lg overflow-hidden bg-zinc-200 shadow-2xl ring-2 ring-white cursor-grabbing">
+                  {dragging.coverUrl ? (
+                    <LocalMediaImage src={dragging.coverUrl} alt="" className="w-full h-full object-cover" />
+                  ) : dragging.urls?.[0] ? (
+                    dragging.urls[0].includes("-video-") || dragging.urls[0].startsWith("data:video") ? (
+                      <LocalMediaVideo src={dragging.urls[0]} className="w-full h-full object-cover" muted playsInline />
+                    ) : (
+                      <LocalMediaImage src={dragging.urls[0]} alt="" className="w-full h-full object-cover" />
+                    )
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-[11px] font-semibold text-zinc-500">{dragging.text || "Slot"}</div>
+                  )}
+                </div>
+              ) : null}
+            </DragOverlay>,
+            document.body,
+          )}
       </DndContext>
     </div>
   )
