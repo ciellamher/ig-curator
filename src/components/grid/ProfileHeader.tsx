@@ -47,7 +47,9 @@ export function ProfileHeader({ session, status, liveMediaCount = 0, onAddRow, o
         avatarUrl: ""
       });
     }
-  }, [session, status]);
+    // Only when who's signed in changes: the session is re-checked whenever the window regains focus (e.g. after
+    // the photo picker closes), and reloading then threw away the picture just picked
+  }, [session?.user?.email, status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The cloud copy of the profile was loaded (e.g. on a new device)
   useEffect(() => {
@@ -61,9 +63,18 @@ export function ProfileHeader({ session, status, liveMediaCount = 0, onAddRow, o
     return () => window.removeEventListener("ig-curator:profile", reload);
   }, []);
 
-  const saveProfile = () => {
-    localStorage.setItem("ig-curator-profile", JSON.stringify(profile));
+  /** Saves the profile in this browser and backs it up to the account (keeping the Facebook profile saved with it) */
+  const persist = (next: typeof profile) => {
+    let saved: Record<string, unknown> = {};
+    try {
+      saved = JSON.parse(localStorage.getItem("ig-curator-profile") || "{}") ?? {};
+    } catch {}
+    localStorage.setItem("ig-curator-profile", JSON.stringify({ ...saved, ...next }));
     window.dispatchEvent(new Event("ig-curator:profile-saved"));
+  };
+
+  const saveProfile = () => {
+    persist(profile);
     setIsEditing(false);
   };
 
@@ -137,6 +148,7 @@ export function ProfileHeader({ session, status, liveMediaCount = 0, onAddRow, o
               accept="image/*,.heic,.heif"
               onChange={async (e) => {
                 const picked = e.target.files?.[0];
+                e.target.value = ""; // picking the same photo again still counts
                 if (!picked) return;
                 // An iPhone (HEIC) photo becomes a JPEG first, so it can be drawn and shown
                 const { normalizeImageFile } = await import("@/lib/heic");
@@ -164,7 +176,12 @@ export function ProfileHeader({ session, status, liveMediaCount = 0, onAddRow, o
                     canvas.height = height;
                     const ctx = canvas.getContext("2d");
                     ctx?.drawImage(img, 0, 0, width, height);
-                    setProfile({ ...profile, avatarUrl: canvas.toDataURL("image/webp", 0.8) });
+                    // A new picture is saved straight away (no need to press the check mark)
+                    const avatarUrl = canvas.toDataURL("image/webp", 0.8);
+                    setProfile((p) => {
+                      persist({ ...p, avatarUrl });
+                      return { ...p, avatarUrl };
+                    });
                   };
                   img.src = e.target?.result as string;
                 };

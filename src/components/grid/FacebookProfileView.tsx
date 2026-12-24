@@ -86,7 +86,12 @@ export function FacebookProfileView({ pages, onOpen, signedIn }: { pages: Facebo
     e.target.value = "";
     if (!file) return;
     const url = await resizedDataUrl(file, max).catch(() => null);
-    if (url) setProfile((p) => ({ ...p, [field]: url }));
+    if (!url) return;
+    // A new picture or cover is saved straight away (the other fields still save with Save profile)
+    setProfile((p) => ({ ...p, [field]: url }));
+    const saved = readSaved();
+    localStorage.setItem(PROFILE_KEY, JSON.stringify({ ...saved, facebook: { ...facebookFrom(saved), ...saved.facebook, [field]: url } }));
+    window.dispatchEvent(new Event("ig-curator:profile-saved"));
   };
 
   const photos = pages.flatMap((p) => p.urls.map((url) => ({ url, id: p.id })));
