@@ -19,7 +19,6 @@ import { StoryFolderView } from "@/components/grid/StoryFolderView";
 import { PlaceholderPoolView } from "@/components/grid/PlaceholderPoolView";
 import { InspoFolderListView } from "@/components/grid/InspoFolderListView";
 import { InspoFolderView } from "@/components/grid/InspoFolderView";
-import { GridSearchNav } from "@/components/grid/GridSearchNav";
 import { InstagramPreviewModal } from "@/components/grid/InstagramPreviewModal";
 import { PhotoVault } from "@/components/grid/PhotoVault";
 import {
@@ -1311,16 +1310,6 @@ export function DashboardClient() {
                 </button>
               )}
 
-              {/* Grid Search Navigation Bar */}
-              <div className="min-w-0 flex-1 sm:flex-none">
-              <GridSearchNav
-                searchQuery={searchQuery}
-                setSearchQuery={setSearchQuery}
-                matchCount={searchMatches.length}
-                onClearSearch={handleClearSearch}
-                placeholder="Search placeholders (e.g. selfie)..."
-              />
-              </div>
             </div>
           </div>
 
