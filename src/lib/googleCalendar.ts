@@ -205,7 +205,8 @@ async function pullMovedEvents(userId: string, events: GoogleEvent[], existing: 
     }
     if (patch.status) data.status = patch.status
     if (typeof patch.edited === "boolean") data.edited = patch.edited
-    await prisma.content.update({ where: { id: page.id }, data })
+    // Later events for the same page (e.g. its Story time moved too) start from this, not the old row
+    pages.set(page.id, await prisma.content.update({ where: { id: page.id }, data }))
     changed++
   }
   return changed

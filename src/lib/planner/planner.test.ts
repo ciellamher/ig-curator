@@ -460,7 +460,11 @@ describe("Separate post times", () => {
 
   it("Post Now follows the kinds still ticked", () => {
     const split = { ...page, postTimes: { Post: { start: "2026-05-10T18:00", end: null }, Story: { start: "2026-05-08", end: null } }, post: { start: "2026-05-08", end: null } }
-    expect(withScheduleRules(split, { categories: ["Post"] }).post).toEqual({ start: "2026-05-10T18:00", end: null })
+    const unticked = withScheduleRules(split, { categories: ["Post"] })
+    expect(unticked.post).toEqual({ start: "2026-05-10T18:00", end: null })
+    expect(unticked.postTimes).toBeNull() // Story's old time is forgotten
+    const three = { ...split, postTimes: { ...split.postTimes, Reels: { start: "2026-05-01", end: null } } }
+    expect(withScheduleRules(three, { categories: ["Post", "Story"] }).postTimes).toEqual(split.postTimes)
   })
 
   it("each gets its own calendar entry and Google Calendar event", () => {

@@ -40,8 +40,11 @@ export function withScheduleRules(
   } else if ("post" in patch && !("postTimes" in patch) && item.postTimes) {
     next.postTimes = hasSeparatePostTimes(categories) ? shiftPostTimes(item, patch.post ?? { start: null, end: null }) : null
   } else if ("categories" in patch && !("post" in patch) && !("postTimes" in patch) && item.postTimes) {
+    // Only the kinds still ticked keep a time (an unticked one's old time would come back if it's ticked again);
+    // with fewer than two left there's nothing separate to keep
     const times = Object.fromEntries(postKindsOf(categories).map((k) => [k, postTimeFor(item, k)]))
     const earliest = postFromTimes(categories, times)
+    next.postTimes = hasSeparatePostTimes(categories) ? times : null
     if (earliest.start !== item.post.start || earliest.end !== item.post.end) next.post = earliest
   }
   const post = next.post ?? item.post

@@ -76,7 +76,12 @@ export function FacebookProfileView({ pages, onOpen, signedIn }: { pages: Facebo
 
   const save = () => {
     const saved = readSaved();
-    localStorage.setItem(PROFILE_KEY, JSON.stringify({ ...saved, facebook: profile }));
+    // The name and picture are kept only if they were changed here; otherwise they keep following Instagram's
+    const fallback = facebookFrom({ ...saved, facebook: {} });
+    const facebook: Partial<FacebookProfile> = { friends: profile.friends, bio: profile.bio, coverUrl: profile.coverUrl };
+    if (profile.name !== fallback.name) facebook.name = profile.name;
+    if (profile.avatarUrl !== fallback.avatarUrl) facebook.avatarUrl = profile.avatarUrl;
+    localStorage.setItem(PROFILE_KEY, JSON.stringify({ ...saved, facebook }));
     window.dispatchEvent(new Event("ig-curator:profile-saved"));
     setEditing(false);
   };
@@ -90,7 +95,7 @@ export function FacebookProfileView({ pages, onOpen, signedIn }: { pages: Facebo
     // A new picture or cover is saved straight away (the other fields still save with Save profile)
     setProfile((p) => ({ ...p, [field]: url }));
     const saved = readSaved();
-    localStorage.setItem(PROFILE_KEY, JSON.stringify({ ...saved, facebook: { ...facebookFrom(saved), ...saved.facebook, [field]: url } }));
+    localStorage.setItem(PROFILE_KEY, JSON.stringify({ ...saved, facebook: { ...saved.facebook, [field]: url } }));
     window.dispatchEvent(new Event("ig-curator:profile-saved"));
   };
 
