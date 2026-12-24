@@ -13,6 +13,7 @@ import { isFacebookLayoutId } from "@/lib/planner/facebookLayouts"
 import { POST_KINDS, POST_KIND_LABEL, readPostTimes, type PostTimes } from "@/lib/planner/postTimes"
 import { SHEIN_ENABLED } from "@/lib/features"
 import type { ContentDTO, ContentPatch, FeedBox, FeedSlotSync, FeedSyncRequest, Location } from "@/lib/planner/types"
+import { cleanTags } from "@/lib/planner/facebookTags"
 
 const MAX_SYNC_SLOTS = 10000
 const MAX_URL_LENGTH = 2048
@@ -37,6 +38,8 @@ function toDTO(c: Content & { media: ContentMedia[] }): ContentDTO {
     postTimes: readPostTimes(c.postTimes),
     fbLayout: c.fbLayout,
     fbCaption: c.fbCaption,
+    fbLocation: c.fbLocation,
+    fbWith: c.fbWith ?? [],
     pinterestUrl: c.pinterestUrl,
     location: (c.location as Location | null) ?? null,
     body: c.body,
@@ -202,6 +205,8 @@ function patchToData(patch: ContentPatch, existing?: Content): Prisma.ContentUnc
     }
   }
   if ("fbCaption" in patch) data.fbCaption = String(patch.fbCaption ?? "").trim().slice(0, 10_000) || null
+  if ("fbLocation" in patch) data.fbLocation = String(patch.fbLocation ?? "").trim().slice(0, 200) || null
+  if ("fbWith" in patch) data.fbWith = cleanTags(patch.fbWith)
   if ("fbLayout" in patch) data.fbLayout = patch.fbLayout && isFacebookLayoutId(patch.fbLayout) ? patch.fbLayout : null
   if ("postTimes" in patch) data.postTimes = cleanPostTimes(patch.postTimes) ?? Prisma.DbNull
   if ("pinterestUrl" in patch) data.pinterestUrl = cleanUrl(patch.pinterestUrl)

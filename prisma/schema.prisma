@@ -144,6 +144,9 @@ model Content {
   fbLayout   String?
   // Caption for the Facebook post (the title shows until one is written)
   fbCaption  String?
+  // Facebook check-in ("Boracay", or "at Starbucks") and the people tagged as with you
+  fbLocation String?
+  fbWith     String[] @default([])
 
   pinterestUrl String?
   location     Json? // { name, address, latitude, longitude, placeId }

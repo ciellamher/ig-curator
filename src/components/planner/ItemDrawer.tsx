@@ -1,5 +1,6 @@
 "use client"
 
+import { parseTags } from "@/lib/planner/facebookTags"
 import { SHEIN_ENABLED } from "@/lib/features"
 import { Dropdown } from "@/components/ui/Dropdown"
 import { useEffect, useRef, useState } from "react"
@@ -218,6 +219,26 @@ export function ItemDrawer({
               </Row>
             )}
             {item.categories.includes("Facebook") && (
+              <Row label="Facebook with">
+                <LineEditor
+                  label="Tag people on Facebook"
+                  value={item.fbWith.join(", ")}
+                  placeholder="Ana, Bea"
+                  onCommit={(text) => update(item.id, { fbWith: parseTags(text) })}
+                />
+              </Row>
+            )}
+            {item.categories.includes("Facebook") && (
+              <Row label="Facebook location">
+                <LineEditor
+                  label="Facebook location"
+                  value={item.fbLocation ?? ""}
+                  placeholder={item.location?.name || "Boracay, or “at Starbucks”"}
+                  onCommit={(fbLocation) => update(item.id, { fbLocation })}
+                />
+              </Row>
+            )}
+            {item.categories.includes("Facebook") && (
               <Row label="Facebook layout">
                 <FacebookLayoutPicker item={item} onChange={(fbLayout) => update(item.id, { fbLayout })} />
               </Row>
@@ -349,6 +370,24 @@ function BodyEditor({ value, onCommit }: { value: string; onCommit: (v: string) 
 }
 
 /** A caption box: line breaks allowed, saved when you click away */
+function LineEditor({ label, value, placeholder, onCommit }: { label: string; value: string; placeholder: string; onCommit: (v: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (ref.current && document.activeElement !== ref.current) ref.current.value = value
+  }, [value])
+  return (
+    <input
+      ref={ref}
+      aria-label={label}
+      defaultValue={value}
+      placeholder={placeholder}
+      onBlur={(e) => e.target.value.trim() !== value.trim() && onCommit(e.target.value)}
+      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      className="w-full h-9 rounded-xl border border-soft-200 px-2.5 text-sm text-zinc-800 focus:outline-none focus:border-zinc-900 placeholder:text-zinc-300"
+    />
+  )
+}
+
 function CaptionEditor({ value, placeholder, onCommit }: { value: string; placeholder: string; onCommit: (v: string) => void }) {
   const ref = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {

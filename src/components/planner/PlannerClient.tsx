@@ -6,7 +6,7 @@ import { useSession } from "next-auth/react"
 import Link from "next/link"
 import { AlertTriangle, Plus, Search, Sparkles, X } from "lucide-react"
 import { ConfirmModal, useConfirmModal } from "@/components/ui/ConfirmModal"
-import { FACEBOOK_CAPTION_EVENT, FEED_MERGE_EVENT, PLANNER_MERGE_EVENT, PLANNER_PLANNED_EVENT, type FeedMerge, type PlannedPage, FEED_SELECT_EVENT, PLANNER_FOCUS_EVENT, PLANNER_OPEN_EVENT, PLANNER_SLOTS_EVENT, PLANNER_FACEBOOK_EVENT, PLANNER_POSTED_FOLDERS_EVENT, type FacebookPage, type ContentDTO, type QuickLinkDTO } from "@/lib/planner/types"
+import { FACEBOOK_CAPTION_EVENT, FEED_MERGE_EVENT, PLANNER_MERGE_EVENT, PLANNER_PLANNED_EVENT, type FeedMerge, type FacebookEdit, type PlannedPage, FEED_SELECT_EVENT, PLANNER_FOCUS_EVENT, PLANNER_OPEN_EVENT, PLANNER_SLOTS_EVENT, PLANNER_FACEBOOK_EVENT, PLANNER_POSTED_FOLDERS_EVENT, type FacebookPage, type ContentDTO, type QuickLinkDTO } from "@/lib/planner/types"
 import { UNDO_SECONDS, usePlanner } from "./usePlanner"
 import { ContentCalendar } from "./ContentCalendar"
 import { ContentTable } from "./ContentTable"
@@ -114,8 +114,8 @@ export function PlannerClient() {
   updateRef.current = allPlanner.update
   useEffect(() => {
     const onCaption = (e: Event) => {
-      const { id, caption } = (e as CustomEvent<{ id: string; caption: string }>).detail
-      updateRef.current(id, { fbCaption: caption })
+      const { id, patch } = (e as CustomEvent<FacebookEdit>).detail
+      updateRef.current(id, patch)
     }
     window.addEventListener(FACEBOOK_CAPTION_EVENT, onCaption)
     return () => window.removeEventListener(FACEBOOK_CAPTION_EVENT, onCaption)
@@ -135,7 +135,7 @@ export function PlannerClient() {
     // Facebook pages for the phone's Facebook tab (newest post date first, unscheduled last)
     const facebook: FacebookPage[] = allPlanner.items
       .filter((i) => i.categories.includes("Facebook"))
-      .map((i) => ({ id: i.id, title: i.title, status: i.status, post: i.post.start, urls: i.media.map((m) => m.url), reel: i.categories.includes("Reels"), layout: i.fbLayout, caption: i.fbCaption }))
+      .map((i) => ({ id: i.id, title: i.title, status: i.status, post: i.post.start, urls: i.media.map((m) => m.url), reel: i.categories.includes("Reels"), layout: i.fbLayout, caption: i.fbCaption, location: i.fbLocation, with: i.fbWith }))
       .sort((a, b) => (b.post ?? "").localeCompare(a.post ?? ""))
     ;(window as Window & { __plannerFacebook?: FacebookPage[] }).__plannerFacebook = facebook
     window.dispatchEvent(new CustomEvent(PLANNER_FACEBOOK_EVENT, { detail: facebook }))

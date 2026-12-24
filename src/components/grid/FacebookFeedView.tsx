@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Globe, MessageCircle, Share2, ThumbsUp } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Globe, MapPin, MessageCircle, Share2, ThumbsUp, UserPlus } from "lucide-react";
 import { formatDate } from "@/lib/planner/dates";
-import { FACEBOOK_CAPTION_EVENT, type FacebookPage } from "@/lib/planner/types";
+import { FACEBOOK_CAPTION_EVENT, type FacebookEdit, type FacebookPage } from "@/lib/planner/types";
+import { facebookHeadline, parseTags } from "@/lib/planner/facebookTags";
 import { LocalMediaImage, LocalMediaVideo } from "./LocalMedia";
 import { FacebookLayoutGrid } from "./FacebookLayoutGrid";
 import { facebookLayoutFor } from "@/lib/planner/facebookLayouts";
@@ -41,6 +42,114 @@ function PhotoGrid({ urls, layoutId }: { urls: string[]; layoutId?: string | nul
   );
 }
 
+const saveFacebook = (detail: FacebookEdit) => window.dispatchEvent(new CustomEvent(FACEBOOK_CAPTION_EVENT, { detail }));
+
+/** "Name is with Ana and Bea in Boracay." Tap it to tag people or add a location. */
+function Headline({ page, name }: { page: FacebookPage; name: string }) {
+  const people = page.with ?? [];
+  const place = page.location ?? "";
+  const [editing, setEditing] = useState(false);
+  const [withText, setWithText] = useState("");
+  const [placeText, setPlaceText] = useState("");
+  const closed = useRef(true);
+  const open = () => {
+    closed.current = false;
+    setWithText(people.join(", "));
+    setPlaceText(place);
+    setEditing(true);
+  };
+  const commit = () => {
+    if (closed.current) return;
+    closed.current = true;
+    setEditing(false);
+    const fbWith = parseTags(withText);
+    const patch: FacebookEdit["patch"] = {};
+    if (fbWith.join("\n") !== people.join("\n")) patch.fbWith = fbWith;
+    if (placeText.trim() !== place.trim()) patch.fbLocation = placeText.trim();
+    if (Object.keys(patch).length) saveFacebook({ id: page.id, patch });
+  };
+  const parts = facebookHeadline(people, place);
+
+  if (editing) {
+    return (
+      <div
+        className="flex flex-col gap-1.5 py-1"
+        onClick={(e) => e.stopPropagation()}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) commit();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            closed.current = true;
+            setEditing(false);
+          }
+          if (e.key === "Enter") commit();
+        }}
+      >
+        <div className="text-[13px] font-semibold text-zinc-950 truncate">{name}</div>
+        <label className="flex items-center gap-1.5 rounded-lg border border-zinc-300 focus-within:border-zinc-950 px-2 h-8">
+          <UserPlus size={13} className="text-zinc-400 shrink-0" />
+          <input
+            autoFocus
+            aria-label="Tag people"
+            value={withText}
+            onChange={(e) => setWithText(e.target.value)}
+            placeholder="With… (Ana, Bea)"
+            className="flex-1 min-w-0 bg-transparent outline-none text-[12px] text-zinc-900"
+          />
+        </label>
+        <label className="flex items-center gap-1.5 rounded-lg border border-zinc-300 focus-within:border-zinc-950 px-2 h-8">
+          <MapPin size={13} className="text-zinc-400 shrink-0" />
+          <input
+            aria-label="Location"
+            value={placeText}
+            onChange={(e) => setPlaceText(e.target.value)}
+            placeholder="Boracay, or “at Starbucks”"
+            className="flex-1 min-w-0 bg-transparent outline-none text-[12px] text-zinc-900"
+          />
+        </label>
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] text-zinc-400">Enter to save · Esc to cancel</span>
+          <button type="button" onClick={commit} className="h-6 px-2.5 rounded-full bg-zinc-950 text-white text-[11px] font-semibold cursor-pointer">
+            Done
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      title="Tag people or add a location"
+      onClick={(e) => {
+        e.stopPropagation();
+        open();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          open();
+        }
+      }}
+      className="group/headline -mx-1 px-1 rounded-md text-[13px] leading-snug text-zinc-600 cursor-text hover:bg-zinc-100"
+    >
+      <span className="font-semibold text-zinc-950">{name}</span>
+      {parts.map((part, i) => (
+        <span key={i} title={part.others?.join(", ")} className={part.bold ? "font-semibold text-zinc-950" : undefined}>
+          {part.text}
+        </span>
+      ))}
+      {!parts.length && (
+        <span className="ml-1.5 inline-flex items-center gap-1 text-[11px] text-zinc-400 opacity-0 group-hover/headline:opacity-100 group-focus-visible/headline:opacity-100 transition-opacity">
+          <UserPlus size={11} /> <MapPin size={11} /> Tag or add location
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** The post's caption, editable right here (tap it); saved on its page. The title shows until a caption is written. */
 function Caption({ page }: { page: FacebookPage }) {
   const saved = page.caption ?? "";
@@ -52,7 +161,7 @@ function Caption({ page }: { page: FacebookPage }) {
   const commit = () => {
     setEditing(false);
     if (draft.trim() !== saved.trim()) {
-      window.dispatchEvent(new CustomEvent(FACEBOOK_CAPTION_EVENT, { detail: { id: page.id, caption: draft } }));
+      saveFacebook({ id: page.id, patch: { fbCaption: draft } });
     }
   };
   if (editing) {
@@ -151,14 +260,14 @@ export function FacebookFeedView({
           data-slot-id={page.id}
           data-no-outline
         >
-          <header className="flex items-center gap-2 px-3 pt-3">
+          <header className="flex items-start gap-2 px-3 pt-3">
             {avatarUrl ? (
-              <LocalMediaImage src={avatarUrl} alt="" className="w-9 h-9 rounded-full object-cover" />
+              <LocalMediaImage src={avatarUrl} alt="" className="w-9 h-9 shrink-0 rounded-full object-cover" />
             ) : (
-              <div className="w-9 h-9 rounded-full bg-zinc-300" />
+              <div className="w-9 h-9 shrink-0 rounded-full bg-zinc-300" />
             )}
-            <div className="min-w-0">
-              <div className="text-[13px] font-semibold text-zinc-950 truncate">{name}</div>
+            <div className="min-w-0 flex-1">
+              <Headline page={page} name={name} />
               <div className="flex items-center gap-1 text-[11px] text-zinc-500">
                 {page.post ? formatDate(page.post, { weekday: true }) : "Not scheduled"}
                 {page.status === "Posted" ? " · Posted" : ""} · <Globe size={10} />

@@ -34,6 +34,10 @@ export type ContentDTO = {
   fbLayout: string | null
   /** Caption for the Facebook post; the title shows until one is written */
   fbCaption: string | null
+  /** Facebook check-in: "Boracay" reads "is in Boracay"; start it with "at " for "is at Starbucks" */
+  fbLocation: string | null
+  /** People tagged in the Facebook post ("is with …") */
+  fbWith: string[]
   pinterestUrl: string | null
   location: Location | null
   body: string
@@ -60,6 +64,8 @@ export type ContentPatch = Partial<
     | "postTimes"
     | "fbLayout"
     | "fbCaption"
+    | "fbLocation"
+    | "fbWith"
     | "pinterestUrl"
     | "location"
     | "body"
@@ -164,10 +170,11 @@ export type FeedReorderStories = { folderId: string; urls: string[] }
 
 /** Fired by the planner with the pages that have the Facebook category, for the phone's Facebook tab. */
 export const PLANNER_FACEBOOK_EVENT = "planner:facebook"
-export type FacebookPage = { id: string; title: string; status: string; post: string | null; urls: string[]; reel?: boolean; layout?: string | null; caption?: string | null }
+export type FacebookPage = { id: string; title: string; status: string; post: string | null; urls: string[]; reel?: boolean; layout?: string | null; caption?: string | null; location?: string | null; with?: string[] }
 
-/** Fired by the phone's Facebook view when a post's caption is edited there; detail: { id, caption }. */
+/** Fired by the phone's Facebook view when a post's caption, check-in or tags are edited there; detail: { id, patch }. */
 export const FACEBOOK_CAPTION_EVENT = "facebook:caption"
+export type FacebookEdit = { id: string; patch: { fbCaption?: string; fbLocation?: string; fbWith?: string[] } }
 
 /** Fired by the planner with pages that have photos but no grid box yet (posts being planned), for merging drafts */
 export const PLANNER_PLANNED_EVENT = "planner:planned"
