@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Globe, MessageCircle, Share2, ThumbsUp } from "lucide-react";
 import { formatDate } from "@/lib/planner/dates";
-import type { FacebookPage } from "@/lib/planner/types";
+import { FACEBOOK_CAPTION_EVENT, type FacebookPage } from "@/lib/planner/types";
 import { LocalMediaImage, LocalMediaVideo } from "./LocalMedia";
 import { FacebookLayoutGrid } from "./FacebookLayoutGrid";
 import { facebookLayoutFor } from "@/lib/planner/facebookLayouts";
@@ -38,6 +38,66 @@ function PhotoGrid({ urls, layoutId }: { urls: string[]; layoutId?: string | nul
         </>
       )}
     </FacebookLayoutGrid>
+  );
+}
+
+/** The post's caption, editable right here (tap it); saved on its page. The title shows until a caption is written. */
+function Caption({ page }: { page: FacebookPage }) {
+  const saved = page.caption ?? "";
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(saved);
+  useEffect(() => {
+    if (!editing) setDraft(saved);
+  }, [saved, editing]);
+  const commit = () => {
+    setEditing(false);
+    if (draft.trim() !== saved.trim()) {
+      window.dispatchEvent(new CustomEvent(FACEBOOK_CAPTION_EVENT, { detail: { id: page.id, caption: draft } }));
+    }
+  };
+  if (editing) {
+    return (
+      <div className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+        <textarea
+          autoFocus
+          aria-label="Facebook caption"
+          value={draft}
+          placeholder={page.title}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setDraft(saved);
+              setEditing(false);
+            }
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.blur();
+          }}
+          className="w-full min-h-16 field-sizing-content resize-none rounded-lg border border-zinc-300 focus:border-zinc-950 outline-none p-2 text-[13px] text-zinc-900 bg-white"
+        />
+        <p className="mt-0.5 text-[10px] text-zinc-400">Saves when you click away · Esc to cancel</p>
+      </div>
+    );
+  }
+  return (
+    <p
+      role="button"
+      tabIndex={0}
+      title="Edit caption"
+      onClick={(e) => {
+        e.stopPropagation();
+        setEditing(true);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          setEditing(true);
+        }
+      }}
+      className={`mx-1.5 my-1 px-1.5 py-1 rounded-md text-[13px] whitespace-pre-wrap break-words cursor-text hover:bg-zinc-100 ${saved ? "text-zinc-900" : "text-zinc-500"}`}
+    >
+      {saved || page.title}
+    </p>
   );
 }
 
@@ -105,7 +165,7 @@ export function FacebookFeedView({
               </div>
             </div>
           </header>
-          <p className="px-3 py-2 text-[13px] text-zinc-900 whitespace-pre-wrap break-words">{page.title}</p>
+          <Caption page={page} />
           <PhotoGrid urls={page.urls} layoutId={page.layout} />
           <footer className="flex items-center justify-around border-t border-zinc-100 mx-3 py-1.5 text-[12px] font-semibold text-zinc-500">
             <span className="flex items-center gap-1.5">

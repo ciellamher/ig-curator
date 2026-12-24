@@ -41,6 +41,7 @@ function item(overrides: Partial<ContentDTO> = {}): ContentDTO {
     post: { start: null, end: null },
     postTimes: null,
     fbLayout: null,
+    fbCaption: null,
     pinterestUrl: null,
     location: null,
     body: "",

@@ -32,6 +32,8 @@ export type ContentDTO = {
   postTimes: PostTimes | null
   /** Facebook photo layout picked for this post (see facebookLayouts) */
   fbLayout: string | null
+  /** Caption for the Facebook post; the title shows until one is written */
+  fbCaption: string | null
   pinterestUrl: string | null
   location: Location | null
   body: string
@@ -57,6 +59,7 @@ export type ContentPatch = Partial<
     | "post"
     | "postTimes"
     | "fbLayout"
+    | "fbCaption"
     | "pinterestUrl"
     | "location"
     | "body"
@@ -161,7 +164,10 @@ export type FeedReorderStories = { folderId: string; urls: string[] }
 
 /** Fired by the planner with the pages that have the Facebook category, for the phone's Facebook tab. */
 export const PLANNER_FACEBOOK_EVENT = "planner:facebook"
-export type FacebookPage = { id: string; title: string; status: string; post: string | null; urls: string[]; reel?: boolean; layout?: string | null }
+export type FacebookPage = { id: string; title: string; status: string; post: string | null; urls: string[]; reel?: boolean; layout?: string | null; caption?: string | null }
+
+/** Fired by the phone's Facebook view when a post's caption is edited there; detail: { id, caption }. */
+export const FACEBOOK_CAPTION_EVENT = "facebook:caption"
 
 /** Fired by the planner with the story folders of Posted pages: they leave the Stories tab (kept, not deleted). */
 export const PLANNER_POSTED_FOLDERS_EVENT = "planner:posted-folders"

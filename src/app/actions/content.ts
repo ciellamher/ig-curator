@@ -36,6 +36,7 @@ function toDTO(c: Content & { media: ContentMedia[] }): ContentDTO {
     post: { start: c.postStart, end: c.postEnd },
     postTimes: readPostTimes(c.postTimes),
     fbLayout: c.fbLayout,
+    fbCaption: c.fbCaption,
     pinterestUrl: c.pinterestUrl,
     location: (c.location as Location | null) ?? null,
     body: c.body,
@@ -200,6 +201,7 @@ function patchToData(patch: ContentPatch, existing?: Content): Prisma.ContentUnc
       data[`${field}End`] = s.end
     }
   }
+  if ("fbCaption" in patch) data.fbCaption = String(patch.fbCaption ?? "").trim().slice(0, 10_000) || null
   if ("fbLayout" in patch) data.fbLayout = patch.fbLayout && isFacebookLayoutId(patch.fbLayout) ? patch.fbLayout : null
   if ("postTimes" in patch) data.postTimes = cleanPostTimes(patch.postTimes) ?? Prisma.DbNull
   if ("pinterestUrl" in patch) data.pinterestUrl = cleanUrl(patch.pinterestUrl)

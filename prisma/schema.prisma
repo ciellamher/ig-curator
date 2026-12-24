@@ -142,6 +142,8 @@ model Content {
   postTimes  Json?
   // Facebook photo layout picked for the post (e.g. "3-horizontal"); one that fits its photo count is used otherwise
   fbLayout   String?
+  // Caption for the Facebook post (the title shows until one is written)
+  fbCaption  String?
 
   pinterestUrl String?
   location     Json? // { name, address, latitude, longitude, placeId }

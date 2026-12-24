@@ -213,6 +213,11 @@ export function ItemDrawer({
               </div>
             </Row>
             {item.categories.includes("Facebook") && (
+              <Row label="Facebook caption">
+                <CaptionEditor value={item.fbCaption ?? ""} placeholder={item.title} onCommit={(fbCaption) => update(item.id, { fbCaption })} />
+              </Row>
+            )}
+            {item.categories.includes("Facebook") && (
               <Row label="Facebook layout">
                 <FacebookLayoutPicker item={item} onChange={(fbLayout) => update(item.id, { fbLayout })} />
               </Row>
@@ -339,6 +344,24 @@ function BodyEditor({ value, onCommit }: { value: string; onCommit: (v: string) 
       onBlur={(e) => e.target.value !== value && onCommit(e.target.value)}
       placeholder="Write shot lists, captions, ideas…"
       className="w-full min-h-32 field-sizing-content rounded-xl border border-soft-200 p-3 text-sm text-zinc-800 leading-relaxed resize-y focus:outline-none focus:border-zinc-900 placeholder:text-zinc-300"
+    />
+  )
+}
+
+/** A caption box: line breaks allowed, saved when you click away */
+function CaptionEditor({ value, placeholder, onCommit }: { value: string; placeholder: string; onCommit: (v: string) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (ref.current && document.activeElement !== ref.current) ref.current.value = value
+  }, [value])
+  return (
+    <textarea
+      ref={ref}
+      aria-label="Facebook caption"
+      defaultValue={value}
+      placeholder={placeholder}
+      onBlur={(e) => e.target.value !== value && onCommit(e.target.value)}
+      className="w-full min-h-16 field-sizing-content rounded-xl border border-soft-200 p-2.5 text-sm text-zinc-800 leading-relaxed resize-y focus:outline-none focus:border-zinc-900 placeholder:text-zinc-300"
     />
   )
 }
