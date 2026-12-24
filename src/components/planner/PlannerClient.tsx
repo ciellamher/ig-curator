@@ -63,7 +63,9 @@ export function PlannerClient() {
       if (!item) return
       // The feed echoing a page opened here (e.g. from the calendar): stay where you are
       if (openIdRef.current === item.id) return
-      setFocus({ id: item.id, reveal: Date.now() })
+      // Highlighted in the table, but the table stays where it is (no switching tabs or scrolling to it): the page
+      // opens in the side panel on the right, with its previews
+      setFocus({ id: item.id, reveal: 0 })
       // A box that belongs to a page is edited in that page (next to the feed on wide screens)
       setOpenId(item.id)
       setDrawerFromFeed(true)
