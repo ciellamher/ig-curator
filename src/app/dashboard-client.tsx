@@ -586,6 +586,8 @@ export function DashboardClient() {
       if (box) {
         const b = box.getBoundingClientRect();
         const r = el.getBoundingClientRect();
+        // Already on screen (e.g. the box just clicked): stay put instead of jumping
+        if (r.top >= b.top && r.bottom <= b.bottom) return;
         box.scrollTo({ top: box.scrollTop + (r.top - b.top) - box.clientHeight / 2 + r.height / 2, behavior: "smooth" });
       }
     };

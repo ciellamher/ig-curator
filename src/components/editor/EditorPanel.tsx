@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { LocalMediaImage, LocalMediaVideo } from "@/components/grid/LocalMedia";
 import { CoverPicker } from "./CoverPicker";
+import { MergeWithPost } from "./MergeWithPost";
 import { VisionBoardArrange } from "@/components/grid/VisionBoardArrange";
 import { draggedItemIds, droppedPhotos, isPhotoDrag, PHOTO_DRAG_TYPE, withoutMoved, droppedFiles } from "@/lib/photoDrag";
 import { FEED_REORDER_STORIES_EVENT } from "@/lib/planner/types";
@@ -366,10 +367,11 @@ export function EditorPanel({
                 onClick={() => {
                   updateSlot(activeSlot.id, { folderId: "draft-pool" });
                 }}
-                className="flex-1 flex items-center justify-center p-2.5 bg-slate-200 text-slate-800 hover:bg-slate-300 rounded-xl shadow-xs active:scale-95 transition-all cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-1.5 p-2.5 bg-slate-200 text-slate-800 hover:bg-slate-300 rounded-xl shadow-xs active:scale-95 transition-all cursor-pointer text-xs font-semibold whitespace-nowrap"
                 title="Move back to Drafts"
               >
-                <ArrowDownToLine size={18} strokeWidth={2.2} />
+                <ArrowDownToLine size={16} strokeWidth={2.2} />
+                Back to Drafts
               </button>
             )}
           </div>
@@ -396,6 +398,26 @@ export function EditorPanel({
             </button>
           </div>
         </div>
+
+        {/* An empty draft on the phone's grid: a planned post can take its place (with its cover) */}
+        {!pageOnly && !activeSlot.folderId && !effectiveUrls.length && updateItems && !isFolder && (
+          <MergeWithPost
+            draft={activeSlot}
+            allItems={allItems}
+            onMerge={(postId) => {
+              updateItems((curr) => {
+                const post = curr.find((i) => i.id === postId);
+                const rest = curr.filter((i) => i.id !== postId);
+                const at = rest.findIndex((i) => i.id === activeSlot.id);
+                if (!post || at < 0) return curr;
+                const next = [...rest];
+                next[at] = post; // the post goes where the draft was; the draft is gone
+                return next;
+              });
+              onClose?.();
+            }}
+          />
+        )}
 
         {/* Carousel & Photo Section */}
         <div
