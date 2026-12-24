@@ -31,7 +31,7 @@ import {
 const byName = (a: QuickLinkDTO, b: QuickLinkDTO) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
 
 /** Seconds a delete can be undone */
-export const UNDO_SECONDS = 10
+export const UNDO_SECONDS = 5
 
 /** The list with deleted pages put back where they were (and their sub-items back under them) */
 function restoreFrom(curr: ContentDTO[], snapshot: ContentDTO[], ids: Set<string>): ContentDTO[] {
