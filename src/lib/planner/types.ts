@@ -114,6 +114,8 @@ export type FeedSyncRequest = {
   excludedSlotIds?: string[]
   /** Every box in this feed, so untouched rows for boxes that no longer exist can be cleaned up. */
   presentSlotIds?: string[]
+  /** Posts moved from the grid back to Drafts since the last sync: their planner pages are removed. */
+  draftedSlotIds?: string[]
 }
 
 /** Fired by the planner when records linked to feed boxes are deleted; detail: slot ids. */

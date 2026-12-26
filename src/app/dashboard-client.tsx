@@ -782,12 +782,23 @@ export function DashboardClient() {
   // inferred from a missing box — so a fresh browser with an empty feed can't wipe the database.
   const prevSlotIdsRef = useRef<Set<string> | null>(null);
   const pendingDeletesRef = useRef<Set<string>>(new Set());
+  // Posts moved back to Drafts: their pages are removed at the next sync, and until then they stay in Drafts
+  const draftedRef = useRef<Set<string>>(new Set());
   const pendingRestoresRef = useRef<Set<string>>(new Set());
+  const prevDraftsRef = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!isLoaded) return;
     const ids = new Set(items.map((i) => i.id));
     const prev = prevSlotIdsRef.current;
     prevSlotIdsRef.current = ids;
+    // A box that was in the grid and is now in Drafts (dragged there, or Back to Drafts)
+    const drafts = new Set(items.filter((i) => i.folderId === "draft-pool").map((i) => i.id));
+    const prevDrafts = prevDraftsRef.current;
+    prevDraftsRef.current = drafts;
+    if (prev && prevDrafts) {
+      for (const id of drafts) if (prev.has(id) && !prevDrafts.has(id)) draftedRef.current.add(id);
+      for (const id of draftedRef.current) if (!drafts.has(id)) draftedRef.current.delete(id);
+    }
     if (!prev) return; // first loaded state is the baseline
     for (const id of prev) {
       if (!ids.has(id)) {
@@ -810,11 +821,12 @@ export function DashboardClient() {
     if (!isLoaded || status !== "authenticated") return;
     const slots = toFeedSync(items);
     const key = JSON.stringify(slots);
-    if (key === lastFeedSyncRef.current && pendingDeletesRef.current.size === 0) return;
+    if (key === lastFeedSyncRef.current && pendingDeletesRef.current.size === 0 && draftedRef.current.size === 0) return;
 
     const timeoutId = setTimeout(async () => {
       const deletedSlotIds = [...pendingDeletesRef.current];
       const restoredSlotIds = [...pendingRestoresRef.current];
+      const draftedSlotIds = [...draftedRef.current];
       // A box's text only overrides the planner title when it was edited in the feed since the last sync.
       const synced = syncedTitlesRef.current;
       const request = {
@@ -823,6 +835,7 @@ export function DashboardClient() {
         restoredSlotIds,
         excludedSlotIds: items.filter((i) => !isPlannerBox(i)).map((i) => i.id),
         presentSlotIds: items.map((i) => i.id),
+        draftedSlotIds,
       };
       const res = await syncFeedToContent(request);
       if (res.success) {
@@ -830,6 +843,7 @@ export function DashboardClient() {
         syncedTitlesRef.current = new Map(slots.map((s) => [s.slotId, s.title]));
         deletedSlotIds.forEach((id) => pendingDeletesRef.current.delete(id));
         restoredSlotIds.forEach((id) => pendingRestoresRef.current.delete(id));
+        draftedSlotIds.forEach((id) => draftedRef.current.delete(id));
         if (res.data.addToFeed.length) addFeedBoxes(res.data.addToFeed);
         if (res.data.removeFromFeed.length) removeSlotsRef.current(res.data.removeFromFeed);
         if (res.data.textForFeed.length) {
@@ -871,7 +885,7 @@ export function DashboardClient() {
     const onAttach = (e: Event) => {
       const { slotId, urls, title, contentType, ensure, hidden } = (e as CustomEvent<FeedAttach>).detail;
       // Boxes removed in this feed but not yet synced are not brought back
-      if (ensure && pendingDeletesRef.current.has(slotId)) return;
+      if (ensure && (pendingDeletesRef.current.has(slotId) || draftedRef.current.has(slotId))) return;
       setLinked((curr) => {
         const box = curr.find((i) => i.id === slotId);
         // Making sure a page has its box: never add its photos again to a box that's already there, but a post or

@@ -71,7 +71,8 @@ function OrderCard({ order, planner, onOpen }: { order: OrderDTO; planner: Plann
 
   return (
     <article
-      className={`rounded-2xl p-4 flex flex-col gap-3 border-2 ${
+      data-order-id={order.id}
+      className={`rounded-2xl p-4 flex flex-col gap-3 border-2 scroll-mt-24 ${
         dark ? "bg-zinc-950 text-white border-zinc-950" : alert ? "bg-white border-zinc-950" : "bg-white border-zinc-200"
       }`}
     >

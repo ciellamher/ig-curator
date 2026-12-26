@@ -483,6 +483,9 @@ export async function syncFeedToContent(request: FeedSyncRequest): Promise<Resul
 
     // Only Posts-tab boxes belong in the planner: drop rows for drafts/stories that are in the feed
     const excluded = ids(request?.excludedSlotIds)
+    // Posts moved back to Drafts leave the planner, whatever they're ticked (the box stays, as a draft)
+    const drafted = ids(request?.draftedSlotIds).filter((id) => excluded.includes(id))
+    if (drafted.length) deleted += (await prisma.content.deleteMany({ where: { userId, slotId: { in: drafted } } })).count
     // (A page ticked Post, Reels or Story is kept: its box goes back to the grid.)
     if (excluded.length) {
       await prisma.content.deleteMany({ where: { userId, slotId: { in: excluded }, NOT: { categories: { hasSome: ["Post", "Reels", "Story"] } } } })

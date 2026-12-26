@@ -132,3 +132,10 @@ body {
   outline-offset: -3px;
   border-radius: 1rem;
 }
+
+/* A card being pointed at (e.g. an order picked on the calendar) */
+[data-flash] {
+  outline: 3px solid #09090b;
+  outline-offset: 3px;
+  transition: outline-offset 0.2s;
+}

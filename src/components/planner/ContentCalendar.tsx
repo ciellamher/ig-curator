@@ -17,7 +17,7 @@ import { QuickAdd } from "./QuickAdd"
 import type { Planner } from "./usePlanner"
 
 type Mode = "shoot-week" | "shoot-month" | "edit" | "post"
-type CalEvent = { key: string; item: ContentDTO; kind: "date" | "order" | "return" | "delivery"; date?: string; postKind?: PostKind | null; schedule?: Schedule }
+type CalEvent = { key: string; item: ContentDTO; kind: "date" | "order" | "return" | "delivery"; date?: string; postKind?: PostKind | null; schedule?: Schedule; orderId?: string }
 /** Which of a page's separate post times a dragged card is */
 const POST_KIND_DRAG_TYPE = "application/x-ig-post-kind"
 
@@ -112,9 +112,9 @@ export function ContentCalendar({
         const t = orderTimeline(order, items)
         const stage = orderStage(order)
         const label = { ...batches[0], title: order.name }
-        if (stage === "Buy Clothes" && t.orderBy === day) out.push({ key: `${order.id}-order`, item: label, kind: "order", date: day })
-        if (stage === "Ordered" && t.expectedDelivery === day) out.push({ key: `${order.id}-delivery`, item: label, kind: "delivery", date: day })
-        if (stage === "Delivered" && t.returnBy === day) out.push({ key: `${order.id}-return`, item: label, kind: "return", date: day })
+        if (stage === "Buy Clothes" && t.orderBy === day) out.push({ key: `${order.id}-order`, item: label, kind: "order", date: day, orderId: order.id })
+        if (stage === "Ordered" && t.expectedDelivery === day) out.push({ key: `${order.id}-delivery`, item: label, kind: "delivery", date: day, orderId: order.id })
+        if (stage === "Delivered" && t.returnBy === day) out.push({ key: `${order.id}-return`, item: label, kind: "return", date: day, orderId: order.id })
       }
       for (const item of items) {
         if (!item.clothingStatus || !matchesSearch(item, query) || orderFor(item, byId, planner.ordersById)) continue
@@ -131,13 +131,24 @@ export function ContentCalendar({
   const [y, m] = cursor.split("-").map(Number)
   const heading = isWeek ? `${formatDate(days[0])} – ${formatDate(days[6])}` : `${MONTHS[m - 1]} ${y}`
 
+  // An order's chip shows the order itself (its card in Outfits to Prep), not one of its pages
+  const showOrder = (orderId: string) => {
+    const el = document.querySelector<HTMLElement>(`[data-order-id="${CSS.escape(orderId)}"]`)
+    if (!el) return
+    const folded = el.closest("details")
+    if (folded) folded.open = true
+    el.scrollIntoView({ behavior: "smooth", block: "center" })
+    el.setAttribute("data-flash", "")
+    setTimeout(() => el.removeAttribute("data-flash"), 1600)
+  }
+
   const card = (e: CalEvent, compact: boolean) => {
     const { item } = e
     if (e.kind !== "date") {
       return (
         <button
           key={e.key}
-          onClick={() => onOpen(item)}
+          onClick={() => (e.orderId ? showOrder(e.orderId) : onOpen(item))}
           className={`w-full text-left rounded-md px-1.5 py-0.5 text-[11px] font-medium truncate cursor-pointer ${MARKER_STYLE[e.kind]}`}
           title={`${e.kind === "order" ? "Order clothes" : e.kind === "delivery" ? "Expected delivery" : "Return clothes"}: ${item.title}`}
         >
