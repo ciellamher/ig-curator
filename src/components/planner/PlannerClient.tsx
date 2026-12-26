@@ -192,7 +192,8 @@ export function PlannerClient() {
   }
 
   const loading = planner.loading || status === "loading"
-  const isEmpty = !loading && planner.items.length === 0
+  // Only really empty when the content loaded (a failed load isn't an empty database)
+  const isEmpty = !loading && !planner.loadFailed && planner.items.length === 0
 
   return (
     <div className="w-full max-w-[1200px] px-3 sm:px-6 lg:px-8 py-4 sm:py-6 flex flex-col gap-4">
@@ -247,6 +248,11 @@ export function PlannerClient() {
       {planner.error && (
         <div role="alert" className="flex items-center gap-2 rounded-xl bg-zinc-50 border border-zinc-100 text-zinc-950 text-sm px-4 py-2.5">
           <span className="flex-1">{planner.error}</span>
+          {planner.loadFailed && (
+            <button onClick={() => planner.reload()} className="shrink-0 px-3 h-7 rounded-full bg-zinc-950 text-white text-xs font-semibold cursor-pointer">
+              Try again
+            </button>
+          )}
           <button onClick={() => planner.setError(null)} className="p-1 cursor-pointer" aria-label="Dismiss">
             <X size={14} />
           </button>

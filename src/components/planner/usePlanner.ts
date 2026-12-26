@@ -51,6 +51,9 @@ export function usePlanner(enabled: boolean) {
   const [links, setLinks] = useState<QuickLinkDTO[]>([])
   const [orders, setOrders] = useState<OrderDTO[]>([])
   const [loading, setLoading] = useState(true)
+  // The content couldn't be loaded (not the same as having none): retried by itself, or with Try again
+  const [loadFailed, setLoadFailed] = useState(false)
+  const loadRetriesRef = useRef(0)
   const [error, setError] = useState<string | null>(null)
   const itemsRef = useRef(items)
   itemsRef.current = items
@@ -171,8 +174,16 @@ export function usePlanner(enabled: boolean) {
     if (orderList.success) setOrders(orderList.data)
     const failed = [content, quick, orderList].find((r) => !r.success)
     setError(failed && !failed.success ? failed.error : null)
+    setLoadFailed(!content.success)
+    if (content.success) loadRetriesRef.current = 0
+    else if (loadRetriesRef.current < 3) {
+      loadRetriesRef.current++
+      setTimeout(() => reloadRef.current(), 3000 * loadRetriesRef.current)
+    }
     setLoading(false)
   }, [reconcileFeed, ensureGridBoxes])
+  const reloadRef = useRef(reload)
+  reloadRef.current = reload
 
   // Each page's boxes (its story folder and post or reel), which the feed keeps holding the same photos
   const linksSentRef = useRef("")
@@ -412,7 +423,7 @@ export function usePlanner(enabled: boolean) {
   const ordersById = useMemo(() => new Map(orders.map((o) => [o.id, o])), [orders])
   const alerts = useMemo(() => clothingAlerts(items, orders), [items, orders])
 
-  return { items, byId, orders, ordersById, orderActions, links, alerts, loading, error, setError, update, create, remove, removeMany, undoable, undoDelete, loadSamples, saveLink, removeLink, addPhotos, setPagePhotos }
+  return { items, byId, orders, ordersById, orderActions, links, alerts, loading, loadFailed, reload, error, setError, update, create, remove, removeMany, undoable, undoDelete, loadSamples, saveLink, removeLink, addPhotos, setPagePhotos }
 }
 
 export type Planner = ReturnType<typeof usePlanner>
