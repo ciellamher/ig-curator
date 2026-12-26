@@ -364,11 +364,13 @@ export async function setContentMedia(id: string, urls: string[]): Promise<Resul
     const userId = await requireUserId()
     const row = await prisma.content.findFirst({ where: { id, userId } })
     if (!row) throw new Error("This item no longer exists")
-    const clean = cleanMediaUrls(urls)
-    await prisma.$transaction([
-      prisma.contentMedia.deleteMany({ where: { contentId: id } }),
-      prisma.contentMedia.createMany({ data: clean.map((url, position) => ({ contentId: id, url, position })) }),
-    ])
+    const clean = [...new Set(cleanMediaUrls(urls))]
+    // The page's row is locked first, so two saves at once run one after the other instead of both adding photos
+    await prisma.$transaction(async (tx) => {
+      await tx.content.update({ where: { id }, data: { updatedAt: new Date() } })
+      await tx.contentMedia.deleteMany({ where: { contentId: id } })
+      await tx.contentMedia.createMany({ data: clean.map((url, position) => ({ contentId: id, url, position })) })
+    })
     const updated = await prisma.content.findFirst({ where: { id, userId }, include: { media: true } })
     return toDTO(updated!)
   })

@@ -1280,8 +1280,8 @@ export function DashboardClient() {
   };
 
   /**
-   * A grid post or reel dragged onto a board or a story folder: its photos go there. The post itself stays, since it's
-   * a page in the planner (removing it would delete that page).
+   * A grid post or reel dragged onto a board: it moves there (its photos become pins and it leaves the phone, with
+   * its planner page; the phone's undo brings it back). Onto a story folder, its photos are added as stories.
    */
   const dropBoxOutside = async (boxId: string, targetId: string) => {
     const box = items.find((i) => i.id === boxId);
@@ -1320,7 +1320,8 @@ export function DashboardClient() {
       folderId: target.id,
       contentType: "InspoPost",
     }));
-    updateItems((curr) => [...pins, ...curr]);
+    updateItems((curr) => [...pins, ...curr.filter((i) => i.id !== boxId)]);
+    if (activeSlotId === boxId) setActiveSlotId(null);
   };
 
   /** An inspo photo moved to the phone: a new post or story, and it leaves the board. */

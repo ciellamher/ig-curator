@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { draggedItemIds, dropModeAt, droppedPhotos, isPhotoDrag, type PhotoDropMode } from "@/lib/photoDrag"
 import {
@@ -95,12 +95,32 @@ export function Grid({ items, setItems, updateItem, activeSlotId, setActiveSlotI
     hoverRef.current = el
   }
 
+  // Where the pointer is while a box is dragged
+  const pointerRef = useRef<{ x: number; y: number } | null>(null)
+  useEffect(() => {
+    if (!draggingId) {
+      pointerRef.current = null
+      return
+    }
+    const onMove = (e: PointerEvent) => (pointerRef.current = { x: e.clientX, y: e.clientY })
+    window.addEventListener("pointermove", onMove, { capture: true, passive: true })
+    return () => window.removeEventListener("pointermove", onMove, { capture: true })
+  }, [draggingId])
+  // Off the phone, the phone doesn't scroll along (that pulled the grid away while reaching for a board)
+  const insideGrid = () => {
+    const at = pointerRef.current
+    const rect = gridRef.current?.closest("#main-scroll-container")?.getBoundingClientRect() ?? gridRef.current?.getBoundingClientRect()
+    return !at || !rect || (at.x >= rect.left && at.x <= rect.right && at.y >= rect.top - 40 && at.y <= rect.bottom + 40)
+  }
+
   /** Where the pointer is, and the board / folder under it when that's off the grid (null: over the grid itself) */
   const outsideTarget = (event: DragMoveEvent | DragEndEvent): { outside: boolean; el: HTMLElement | null; id: string | null } => {
     const start = event.activatorEvent
     const rect = gridRef.current?.getBoundingClientRect()
-    const x = start instanceof PointerEvent || start instanceof MouseEvent ? start.clientX + event.delta.x : NaN
-    const y = start instanceof PointerEvent || start instanceof MouseEvent ? start.clientY + event.delta.y : NaN
+    // The real pointer: the drag's delta also counts the phone scrolling under it, which put the drop beside the board
+    const at = pointerRef.current
+    const x = at ? at.x : start instanceof PointerEvent || start instanceof MouseEvent ? start.clientX + event.delta.x : NaN
+    const y = at ? at.y : start instanceof PointerEvent || start instanceof MouseEvent ? start.clientY + event.delta.y : NaN
     if (!rect || Number.isNaN(x) || (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)) return { outside: false, el: null, id: null }
     for (const el of document.elementsFromPoint(x, y)) {
       const target = (el as HTMLElement).closest<HTMLElement>("[data-photo-target], [data-slot-id]")
@@ -172,6 +192,7 @@ export function Grid({ items, setItems, updateItem, activeSlotId, setActiveSlotI
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
+        autoScroll={{ canScroll: () => insideGrid() }}
         onDragStart={handleDragStart}
         onDragMove={handleDragMove}
         onDragCancel={handleDragCancel}

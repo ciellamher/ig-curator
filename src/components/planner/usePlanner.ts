@@ -373,6 +373,7 @@ export function usePlanner(enabled: boolean) {
   }, [])
 
   /** The photos of a page without a post/reel box, as edited in its page (added and removed). */
+  const mediaSaves = useRef(new Map<string, Promise<void>>())
   const setPagePhotos = useCallback(async (page: ContentDTO, urls: string[]) => {
     const before = page.media.map((m) => m.url)
     const added = urls.filter((u) => !before.includes(u))
@@ -393,9 +394,18 @@ export function usePlanner(enabled: boolean) {
       setItems((curr) => curr.map((i) => (i.id === page.id ? { ...i, media: urls.map((url, position) => ({ id: `${page.id}-${position}`, url, position })) } : i)))
       return
     }
-    const res = await setContentMedia(page.id, urls)
-    if (res.success) setItems((curr) => curr.map((i) => (i.id === page.id ? res.data : i)))
-    else setError(res.error)
+    // Shown right away, and saved one after another: two saves at once each added the photos (doubling them)
+    const list = [...new Set(urls)]
+    setItems((curr) => curr.map((i) => (i.id === page.id ? { ...i, media: list.map((url, position) => ({ id: `${page.id}-${position}`, url, position })) } : i)))
+    const run = (mediaSaves.current.get(page.id) ?? Promise.resolve()).then(async () => {
+      const res = await setContentMedia(page.id, list)
+      // Only the last save's answer is shown (an earlier one would put back fewer photos)
+      if (mediaSaves.current.get(page.id) !== run) return
+      if (res.success) setItems((curr) => curr.map((i) => (i.id === page.id ? { ...i, media: res.data.media } : i)))
+      else setError(res.error)
+    })
+    mediaSaves.current.set(page.id, run)
+    await run
   }, [addPhotos])
 
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
