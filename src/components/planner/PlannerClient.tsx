@@ -1,5 +1,6 @@
 "use client"
 
+import { PAGE_PHOTO_MOVED_EVENT } from "@/lib/photoDrag"
 import { SHEIN_ENABLED } from "@/lib/features"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useSession } from "next-auth/react"
@@ -108,6 +109,19 @@ export function PlannerClient() {
     }
     window.addEventListener(PLANNER_MERGE_EVENT, onMerge)
     return () => window.removeEventListener(PLANNER_MERGE_EVENT, onMerge)
+  }, [])
+  // A photo dragged out of a page that isn't in the feed (e.g. onto a board) leaves the page
+  const plannerRef = useRef(allPlanner)
+  plannerRef.current = allPlanner
+  useEffect(() => {
+    const onMoved = (e: Event) => {
+      const { pageId, url } = (e as CustomEvent<{ pageId: string; url: string }>).detail
+      const page = plannerRef.current.items.find((i) => i.id === pageId)
+      if (!page || !page.media.some((m) => m.url === url)) return
+      plannerRef.current.setPagePhotos(page, page.media.map((m) => m.url).filter((u) => u !== url))
+    }
+    window.addEventListener(PAGE_PHOTO_MOVED_EVENT, onMoved)
+    return () => window.removeEventListener(PAGE_PHOTO_MOVED_EVENT, onMoved)
   }, [])
   // A caption edited on the phone's Facebook view is saved on its page
   const updateRef = useRef(allPlanner.update)

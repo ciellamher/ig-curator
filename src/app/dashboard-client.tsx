@@ -530,6 +530,9 @@ export function DashboardClient() {
   // ---- Cloud backup of the feed ----
   const cloudPushedRef = useRef<SlotItem[] | null>(null);
   const [cloudState, setCloudState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  // A failed save is tried again by itself (sooner, then later), not only at the next change
+  const [cloudRetry, setCloudRetry] = useState(0);
+  const cloudFailsRef = useRef(0);
   useEffect(() => {
     if (!isLoaded || !userId) return;
     if (cloudPushedRef.current === null) {
@@ -548,15 +551,18 @@ export function DashboardClient() {
       const res = await syncGridToCloud(items, profile);
       if (res.success) {
         cloudPushedRef.current = items;
+        cloudFailsRef.current = 0;
         writeCloudMeta(userId, { syncedAt: res.data.updatedAt, dirty: false });
         setCloudState("saved");
       } else {
         console.error("Feed backup failed:", res.error);
         setCloudState("error");
+        const wait = Math.min(60_000, 5000 * 2 ** cloudFailsRef.current++);
+        setTimeout(() => setCloudRetry((n) => n + 1), wait);
       }
     }, 2500);
     return () => clearTimeout(timeoutId);
-  }, [items, isLoaded, userId]);
+  }, [items, isLoaded, userId, cloudRetry]);
 
   // ---- Photos & backups: recover photos not in any box, restore layout snapshots, download a ZIP ----
   const [vaultOpen, setVaultOpen] = useState(false);
@@ -816,13 +822,21 @@ export function DashboardClient() {
 
   // Mirror feed changes into the database
   const lastFeedSyncRef = useRef<string>("");
+  const [feedSyncRetry, setFeedSyncRetry] = useState(0);
+  const feedSyncFailsRef = useRef(0);
+  // Saving to the planner right now (or due): leaving the page asks first
+  const feedSyncPendingRef = useRef(false);
   const syncedTitlesRef = useRef<Map<string, string> | null>(null);
   useEffect(() => {
     if (!isLoaded || status !== "authenticated") return;
     const slots = toFeedSync(items);
     const key = JSON.stringify(slots);
-    if (key === lastFeedSyncRef.current && pendingDeletesRef.current.size === 0 && draftedRef.current.size === 0) return;
+    if (key === lastFeedSyncRef.current && pendingDeletesRef.current.size === 0 && draftedRef.current.size === 0) {
+      feedSyncPendingRef.current = false;
+      return;
+    }
 
+    feedSyncPendingRef.current = true;
     const timeoutId = setTimeout(async () => {
       const deletedSlotIds = [...pendingDeletesRef.current];
       const restoredSlotIds = [...pendingRestoresRef.current];
@@ -838,7 +852,9 @@ export function DashboardClient() {
         draftedSlotIds,
       };
       const res = await syncFeedToContent(request);
+      feedSyncPendingRef.current = !res.success;
       if (res.success) {
+        feedSyncFailsRef.current = 0;
         lastFeedSyncRef.current = key;
         syncedTitlesRef.current = new Map(slots.map((s) => [s.slotId, s.title]));
         deletedSlotIds.forEach((id) => pendingDeletesRef.current.delete(id));
@@ -854,10 +870,12 @@ export function DashboardClient() {
       } else {
         console.error("Planner sync failed:", res.error);
         window.dispatchEvent(new CustomEvent(PLANNER_SYNC_ERROR_EVENT, { detail: res.error }));
+        const wait = Math.min(60_000, 5000 * 2 ** feedSyncFailsRef.current++);
+        setTimeout(() => setFeedSyncRetry((n) => n + 1), wait);
       }
     }, 1200);
     return () => clearTimeout(timeoutId);
-  }, [items, isLoaded, status]);
+  }, [items, isLoaded, status, feedSyncRetry]);
 
   // Planner → feed: content made in the planner gets a box at the top of the Posts grid
   const addFeedBoxes = (boxes: FeedBox[]) => {
@@ -1032,7 +1050,7 @@ export function DashboardClient() {
 
   // Synchronous fail-safe save when user forcefully refreshes/closes the tab before debounce completes
   useEffect(() => {
-    const handleBeforeUnload = () => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       if (items !== lastSavedItemsRef.current) {
         try {
           localStorage.setItem("ig-curator-items", JSON.stringify(items));
@@ -1040,6 +1058,8 @@ export function DashboardClient() {
           console.error("Local storage fallback failed (quota exceeded).", e);
         }
       }
+      // Changes not saved to your account yet: the browser asks before leaving
+      if (feedSyncPendingRef.current || (cloudPushedRef.current !== null && cloudPushedRef.current !== items)) e.preventDefault();
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);

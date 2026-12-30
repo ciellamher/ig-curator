@@ -23,3 +23,14 @@ describe("moving dragged photos", () => {
     expect(alreadyIn(items, [], "folder")).toBe(false)
   })
 })
+
+describe("moving a photo out of a post", () => {
+  it("takes it off the post, also as its cover", () => {
+    const items = [{ id: "box", urls: ["a", "b"], coverUrl: "a" }]
+    expect(withoutMoved(items, ["editor_photo|box|a"])).toEqual([{ id: "box", urls: ["b"] }])
+  })
+  it("keeps a different cover", () => {
+    const items = [{ id: "box", urls: ["a", "b"], coverUrl: "b" }]
+    expect(withoutMoved(items, ["editor_photo|box|a"])).toEqual([{ id: "box", urls: ["b"], coverUrl: "b" }])
+  })
+})

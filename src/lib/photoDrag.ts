@@ -45,7 +45,11 @@ export function draggedItemIds(e: React.DragEvent): string[] {
  * Moving, not copying: removes the dragged items from where they were. Boards and folders are never removed (only
  * the photos and stories dragged out of them), and neither is anything already in the folder they were dropped into.
  */
-export function withoutMoved<T extends { id: string; contentType?: string; folderId?: string; urls?: string[] }>(items: T[], ids: string[], intoFolderId?: string): T[] {
+/** Fired when a photo is dragged out of a planner page that has no box in the feed; detail: { pageId, url } */
+export const PAGE_PHOTO_MOVED_EVENT = "planner:page-photo-moved";
+const announced = new Map<string, number>();
+
+export function withoutMoved<T extends { id: string; contentType?: string; folderId?: string; urls?: string[]; coverUrl?: string }>(items: T[], ids: string[], intoFolderId?: string): T[] {
   if (!ids.length) return items;
   const moved = new Set(ids);
   let curr = items.filter((i) => !moved.has(i.id) || FOLDER_TYPES.has(i.contentType ?? "") || (intoFolderId !== undefined && i.folderId === intoFolderId));
@@ -53,9 +57,19 @@ export function withoutMoved<T extends { id: string; contentType?: string; folde
   ids.forEach(id => {
     if (id.startsWith("editor_photo|")) {
       const [, boxId, photoUrl] = id.split("|");
+      // From a page that isn't in the feed: the planner takes it off the page (once, even if this runs twice)
+      if (!curr.some((i) => i.id === boxId) && typeof window !== "undefined") {
+        const key = `${boxId}|${photoUrl}`;
+        if (Date.now() - (announced.get(key) ?? 0) > 2000) {
+          announced.set(key, Date.now());
+          setTimeout(() => window.dispatchEvent(new CustomEvent(PAGE_PHOTO_MOVED_EVENT, { detail: { pageId: boxId, url: photoUrl } })), 0);
+        }
+      }
       curr = curr.map(i => {
         if (i.id === boxId && i.urls) {
-          return { ...i, urls: i.urls.filter(u => u !== photoUrl) };
+          // The photo leaves as the cover too (kept as the cover, it stayed on the post and came back to its page)
+          const { coverUrl, ...rest } = i;
+          return { ...rest, urls: i.urls.filter(u => u !== photoUrl), ...(coverUrl && coverUrl !== photoUrl ? { coverUrl } : {}) } as T;
         }
         return i;
       });
