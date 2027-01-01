@@ -30,7 +30,7 @@ export function QuickAdd({
   const [categories, setCategories] = useState<string[]>(["Post"])
   const [status, setStatus] = useState<string>(DEFAULT_STATUS)
   const [saving, setSaving] = useState(false)
-  // Post time (optional): blank posts on the day with no set time
+  // Time (optional): blank is the whole day, with no set time
   const [time, setTime] = useState("")
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -66,18 +66,16 @@ export function QuickAdd({
             <div className="text-xs font-medium text-zinc-500">{fieldLabel}</div>
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold text-zinc-950">{formatDate(day, { weekday: true })}</span>
-              {field === "post" && (
-                <label className="inline-flex items-center gap-1 text-xs text-zinc-500">
+              <label className="inline-flex items-center gap-1 text-xs text-zinc-500">
                   at
                   <input
                     type="time"
                     value={time}
                     onChange={(e) => setTime(e.target.value)}
-                    aria-label="Post time"
+                    aria-label={`${fieldLabel} time`}
                     className="h-7 px-1.5 rounded-lg border border-zinc-200 text-xs font-semibold text-zinc-900 focus:outline-none focus:border-zinc-950"
                   />
-                </label>
-              )}
+              </label>
             </div>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="ml-auto p-1.5 rounded-full text-zinc-400 hover:text-zinc-950 hover:bg-zinc-100 cursor-pointer">
